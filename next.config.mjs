@@ -1,8 +1,5 @@
-const previewCoupon = 'OPTIONSCHOOL20';
-
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  distDir: previewCoupon ? '.next/coupon-preview' : '.next',
   reactStrictMode: false,
   poweredByHeader: false,
   compress: true,
@@ -17,7 +14,7 @@ const nextConfig = {
 
     // NiftyTrader endpoints used by the Stockezee fetchData() flow.
     PARTNER_PROMO_REPORT: 'Other/partner-promo-report',
-    PARTNER_PROMO_CODE: previewCoupon ,
+    PARTNER_PROMO_CODE: process.env.PARTNER_PROMO_CODE || 'OPTIONSCHOOL20',
   },
 };
 
