@@ -1,4 +1,4 @@
-const previewCoupon = process.env.NODE_ENV === 'development' && process.env.LOCAL_PREVIEW_COUPON;
+const previewCoupon = 'OPTIONSCHOOL20';
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
@@ -7,8 +7,6 @@ const nextConfig = {
   poweredByHeader: false,
   compress: true,
 
-  // Same convention as Stockezee: Nifty API hosts and every client-used API path
-  // are declared in Next config and accessed as process.env.<ENDPOINT_NAME>.
   env: {
     BASE_API_URL: 'https://webapi.niftytrader.in/webapi/',
     // BASE_API_URL: 'https://staging.niftytrader.in/webapi/',
@@ -19,7 +17,7 @@ const nextConfig = {
 
     // NiftyTrader endpoints used by the Stockezee fetchData() flow.
     PARTNER_PROMO_REPORT: 'Other/partner-promo-report',
-    PARTNER_PROMO_CODE: previewCoupon || process.env.PARTNER_PROMO_CODE || 'OPTIONSCHOOL20',
+    PARTNER_PROMO_CODE: previewCoupon ,
   },
 };
 
