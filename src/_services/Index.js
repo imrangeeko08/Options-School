@@ -1,0 +1,87 @@
+import { fetchData } from '@/_helper/apiBase';
+
+// NiftyTrader service functions copied with Stockezee names/signatures.
+// Add a new endpoint in next.config.mjs first, then add its function here.
+export async function getDerivativeSummaryData(params) {
+  try {
+    return await fetchData('GET', process.env.DERIVATIVE_SUMMARY_DATA, params || {});
+  } catch {
+    return null;
+  }
+}
+
+export async function getParticipantOIData(params) {
+  try {
+    return await fetchData('GET', process.env.PARTICIPENT_WISE_FII_DATA, params || {});
+  } catch {
+    return null;
+  }
+}
+
+export async function getIndexContribution(params) {
+  try {
+    return await fetchData('GET', process.env.INDEX_CONTRIBUTION, params || {});
+  } catch {
+    return null;
+  }
+}
+
+export async function getIndexContributionDates(params) {
+  try {
+    return await fetchData('GET', process.env.INDEX_CONTRIBUTION_DATES, params || {});
+  } catch {
+    return null;
+  }
+}
+
+export function getSitemapStocks() {
+  try {
+    return fetchData('GET', process.env.GET_SITEMAP_STOCKS);
+  } catch {
+    return null;
+  }
+}
+
+export async function getAdvDecChartData(params) {
+  try {
+    return await fetchData('GET', process.env.ADV_DEC_CHART_DATA, params || {});
+  } catch {
+    return null;
+  }
+}
+
+export async function getTopBrokers(params) {
+  try {
+    return await fetchData('GET', process.env.TOP_BROKERS, params);
+  } catch {
+    return null;
+  }
+}
+
+export async function getGiftNiftySpotData(params) {
+  try {
+    return await fetchData('GET', process.env.GIFT_NIFTY_DATA, params);
+  } catch {
+    return null;
+  }
+}
+
+export async function getFuturesContractsData(params) {
+  try {
+    return await fetchData('GET', process.env.FUTURES_CONTRACTS_DATA, params);
+  } catch {
+    return null;
+  }
+}
+
+export async function getMcxOptionData(params) {
+  try {
+    return await fetchData('GET', process.env.MCX_OPTION_DATA, params);
+  } catch {
+    return null;
+  }
+}
+
+export function getPartnerPromoReport() {
+  return fetchData('GET', process.env.PARTNER_PROMO_REPORT, { promo_code: process.env.PARTNER_PROMO_CODE }, { includeRaw: true });
+}
