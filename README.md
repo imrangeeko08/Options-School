@@ -31,7 +31,7 @@ Page / component
   -> NiftyTrader backend with server-side X-API-Key
 ```
 
-Set `SSR_BOOTSTRAP_SECRET` in `.env.local`. The server exchanges it for a short-lived key and refreshes the key automatically. The partner report uses `PARTNER_REPORT_BASE_URL` and `PARTNER_PROMO_REPORT` from `next.config.mjs`.
+Set `SSR_BOOTSTRAP_SECRET` in `.env.local`. The server exchanges it for a short-lived key and refreshes the key automatically. The partner report uses `BASE_API_URL` and `PARTNER_PROMO_REPORT` from `next.config.mjs`.
 
 ### Adding an API to a page
 

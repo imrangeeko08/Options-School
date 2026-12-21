@@ -34,7 +34,6 @@ async function handler(request, context) {
       method: request.method,
       body,
       headers: isPartnerReport ? {} : Object.fromEntries(request.headers),
-      baseUrl: isPartnerReport ? process.env.PARTNER_REPORT_BASE_URL : undefined,
       apiKey: isPartnerReport ? undefined : request.headers.get('x-api-key') || undefined,
     });
 
