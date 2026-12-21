@@ -5,7 +5,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faArrowLeft, faArrowRight, faChevronLeft, faChevronRight } from '@fortawesome/free-solid-svg-icons';
 import ManageColumnsMenu from '@/components/dashboard/ManageColumnsMenu';
 
-const STORAGE_KEY = 'partner-dashboard-columns-v1';
+const STORAGE_KEY = 'partner-dashboard-columns-v2';
 
 function formatMoney(value) {
   return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(Number(value || 0));
@@ -132,26 +132,18 @@ const ALL_COLUMNS = [
   {
     id: 'start_date',
     label: 'Start date',
-    defaultVisible: false,
+    defaultVisible: true,
     tdClass: 'text-[#526974]',
     skeleton: () => <div className="h-4 w-24 rounded bg-[#eff4f6]" />,
     render: (record) => formatDate(record.plan_start_date),
   },
   {
     id: 'expiry',
-    label: 'Expiry',
+    label: 'End date',
     defaultVisible: true,
     tdClass: 'text-[#526974]',
     skeleton: () => <div className="h-4 w-24 rounded bg-[#eff4f6]" />,
     render: (record) => formatDate(record.plan_expiry_date),
-  },
-  {
-    id: 'days_left',
-    label: 'Days left',
-    defaultVisible: true,
-    tdClass: 'font-medium text-[#132c39]',
-    skeleton: () => <div className="h-4 w-10 rounded bg-[#dfe8ec]" />,
-    render: (record) => record.remaining_days ?? '—',
   },
   {
     id: 'status',
