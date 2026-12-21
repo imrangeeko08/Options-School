@@ -1,11 +1,9 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faArrowLeft, faArrowRight, faChevronLeft, faChevronRight } from '@fortawesome/free-solid-svg-icons';
 import ManageColumnsMenu from '@/components/dashboard/ManageColumnsMenu';
-
-const STORAGE_KEY = 'partner-dashboard-columns-v2';
 
 function formatMoney(value) {
   return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(Number(value || 0));
@@ -203,52 +201,14 @@ const ALL_COLUMNS = [
 ];
 
 const DEFAULT_VISIBLE_IDS = ALL_COLUMNS.filter((col) => col.defaultVisible).map((col) => col.id);
-const VALID_COLUMN_IDS = new Set(ALL_COLUMNS.map((col) => col.id));
-let cachedColumnsRaw = null;
-let cachedColumns = DEFAULT_VISIBLE_IDS;
-const columnListeners = new Set();
-
-function getColumnsSnapshot() {
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (raw === cachedColumnsRaw) return cachedColumns;
-    cachedColumnsRaw = raw;
-    const parsed = JSON.parse(raw || 'null');
-    if (Array.isArray(parsed) && parsed.length > 0 && parsed.every((id) => VALID_COLUMN_IDS.has(id))) {
-      cachedColumns = parsed;
-      return cachedColumns;
-    }
-  } catch {
-    // Ignore malformed localStorage value
-  }
-  cachedColumns = DEFAULT_VISIBLE_IDS;
-  return cachedColumns;
-}
-
-function subscribeColumns(callback) {
-  columnListeners.add(callback);
-  return () => columnListeners.delete(callback);
-}
-
-function saveColumns(nextIds) {
-  try {
-    const raw = JSON.stringify(nextIds);
-    window.localStorage.setItem(STORAGE_KEY, raw);
-    cachedColumnsRaw = raw;
-    cachedColumns = nextIds;
-  } catch {
-    cachedColumns = nextIds;
-  }
-  columnListeners.forEach((listener) => listener());
-}
 
 export default function PromoReportTable({ records, report, busy, onDownload }) {
   const [search, setSearch] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [scrollState, setScrollState] = useState({ left: false, right: false });
+  const [visibleIds, setVisibleIds] = useState(DEFAULT_VISIBLE_IDS);
   const tableScrollRef = useRef(null);
-  const visibleIds = useSyncExternalStore(subscribeColumns, getColumnsSnapshot, () => DEFAULT_VISIBLE_IDS);
 
   const activeColumns = useMemo(() => {
     const columnMap = new Map(ALL_COLUMNS.map((col) => [col.id, col]));
@@ -340,8 +300,8 @@ export default function PromoReportTable({ records, report, busy, onDownload }) 
           <div className="order-4">
             <ManageColumnsMenu
               allColumns={ALL_COLUMNS}
-              onChange={saveColumns}
-              onReset={() => saveColumns(DEFAULT_VISIBLE_IDS)}
+              onChange={setVisibleIds}
+              onReset={() => setVisibleIds(DEFAULT_VISIBLE_IDS)}
               visibleIds={visibleIds}
             />
           </div>
