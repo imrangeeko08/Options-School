@@ -201,13 +201,13 @@ export default function DashboardContent() {
 
           <button
             aria-label="Refresh report"
-            className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#132c39] px-4 text-xs font-semibold text-white shadow-sm transition hover:bg-[#0c202a] disabled:cursor-wait disabled:opacity-60 sm:text-sm"
+            className="inline-flex h-10 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-[#b8c8ce] bg-white px-3.5 text-xs font-semibold text-[#132c39] shadow-sm shadow-slate-200/30 transition hover:bg-[#eff6f6] disabled:cursor-wait disabled:opacity-60 sm:text-sm"
             disabled={isLoading}
             onClick={handleRefresh}
             type="button"
           >
-            <FontAwesomeIcon className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} icon={faRotateRight} />
-            <span>{isLoading ? 'Syncing…' : 'Refresh'}</span>
+            <FontAwesomeIcon className={`h-3.5 w-3.5 text-[#006e60] ${isLoading ? 'animate-spin' : ''}`} icon={faRotateRight} />
+            <span>Refresh</span>
           </button>
         </div>
       </section>
