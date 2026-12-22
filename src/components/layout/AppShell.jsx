@@ -12,60 +12,61 @@ function SidebarNav({ pathname, onNavigate }) {
   const isAnalytics = pathname === '/analytics' || pathname.startsWith('/analytics/');
 
   return (
-    <nav aria-label="Primary navigation" className="flex flex-col gap-1.5 p-4">
+    <nav aria-label="Primary navigation" className="flex flex-col gap-1 p-3">
+      <p className="px-3 pb-1.5 pt-2 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">
+        Overview
+      </p>
       <Link
         href="/dashboard"
         onClick={onNavigate}
         aria-current={isDashboard ? 'page' : undefined}
-        className={`inline-flex items-center gap-3 rounded-lg px-4 py-3 text-base font-semibold transition ${
-          isDashboard
-            ? 'bg-[#e3f6ef] text-[#006e60] ring-1 ring-[#bce5d8]'
-            : 'text-[#526974] hover:bg-[#f3f6f7] hover:text-[#132c39]'
-        }`}
+        className={`flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition ${isDashboard
+            ? 'bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200/80'
+            : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+          }`}
       >
-        <svg aria-hidden="true" className="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+        <svg aria-hidden="true" className="h-[18px] w-[18px] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
           <path strokeLinecap="round" strokeLinejoin="round" d="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z" />
         </svg>
         <span>Dashboard</span>
       </Link>
 
-      <div className="flex flex-col gap-1.5">
-        <Link
-          href="/analytics"
-          onClick={onNavigate}
-          aria-current={isAnalytics ? 'true' : undefined}
-          className={`inline-flex items-center gap-3 rounded-lg px-4 py-3 text-base font-semibold transition ${
-            isAnalytics
-              ? 'bg-[#f1faf8] text-[#006e60]'
-              : 'text-[#526974] hover:bg-[#f3f6f7] hover:text-[#132c39]'
+      <p className="px-3 pb-1.5 pt-5 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">
+        Traffic &amp; Funnel
+      </p>
+      <Link
+        href="/analytics"
+        onClick={onNavigate}
+        aria-current={isAnalytics ? 'true' : undefined}
+        className={`flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition ${isAnalytics
+            ? 'bg-slate-100 text-slate-900'
+            : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
           }`}
-        >
-          <svg aria-hidden="true" className="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M4 20V10m6 10V4m6 16v-7m4 7H2" />
-          </svg>
-          <span>Analytics</span>
-        </Link>
+      >
+        <svg aria-hidden="true" className="h-[18px] w-[18px] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+          <path strokeLinecap="round" strokeLinejoin="round" d="M4 20V10m6 10V4m6 16v-7m4 7H2" />
+        </svg>
+        <span>Analytics</span>
+      </Link>
 
-        <div className="ml-4 flex flex-col gap-1 border-l border-[#d9e2e6] pl-2.5">
-          {ANALYTICS_PAGES.map((item) => {
-            const active = pathname === item.href;
-            return (
-              <Link
-                key={item.slug}
-                href={item.href}
-                onClick={onNavigate}
-                aria-current={active ? 'page' : undefined}
-                className={`inline-flex items-center rounded-md px-3.5 py-2.5 text-sm font-semibold transition ${
-                  active
-                    ? 'bg-[#e3f6ef] text-[#006e60] ring-1 ring-[#bce5d8]'
-                    : 'text-[#526974] hover:bg-[#f3f6f7] hover:text-[#132c39]'
+      <div className="ml-5 mt-1 flex flex-col gap-0.5 border-l border-slate-200 pl-3">
+        {ANALYTICS_PAGES.map((item) => {
+          const active = pathname === item.href;
+          return (
+            <Link
+              key={item.slug}
+              href={item.href}
+              onClick={onNavigate}
+              aria-current={active ? 'page' : undefined}
+              className={`rounded-lg px-3 py-2 text-[13px] font-medium transition ${active
+                  ? 'bg-emerald-50 font-semibold text-emerald-800 ring-1 ring-emerald-200/70'
+                  : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900'
                 }`}
-              >
-                {item.label}
-              </Link>
-            );
-          })}
-        </div>
+            >
+              {item.label}
+            </Link>
+          );
+        })}
       </div>
     </nav>
   );
@@ -76,7 +77,7 @@ export default function AppShell({ children }) {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#f3f6f7]">
+    <div className="flex min-h-screen flex-col overflow-x-clip bg-[#f5f7f9]">
       <header className="sticky top-0 z-30 border-b border-[#0c202a] bg-[#132c39] px-4 text-white sm:px-8">
         <div className="flex h-16 w-full items-center justify-between gap-3">
           <div className="flex items-center gap-3">
@@ -111,15 +112,13 @@ export default function AppShell({ children }) {
         role="dialog"
       >
         <div
-          className={`fixed inset-0 bg-[#132c39]/50 backdrop-blur-[1px] transition-opacity duration-300 ease-out ${
-            mobileOpen ? 'opacity-100' : 'opacity-0'
-          }`}
+          className={`fixed inset-0 bg-slate-900/40 backdrop-blur-[1px] transition-opacity duration-300 ease-out ${mobileOpen ? 'opacity-100' : 'opacity-0'
+            }`}
           onClick={() => setMobileOpen(false)}
         />
         <aside
-          className={`fixed inset-y-0 left-0 z-50 flex w-72 max-w-[82vw] flex-col border-r border-[#d9e2e6] bg-white shadow-2xl transition-transform duration-300 ease-out ${
-            mobileOpen ? 'translate-x-0' : '-translate-x-full'
-          }`}
+          className={`fixed inset-y-0 left-0 z-50 flex w-72 max-w-[82vw] flex-col border-r border-slate-200 bg-white shadow-2xl transition-transform duration-300 ease-out ${mobileOpen ? 'translate-x-0' : '-translate-x-full'
+            }`}
         >
           <div className="flex h-16 items-center justify-between border-b border-[#0c202a] bg-[#132c39] px-4 text-white">
             <span className="text-base font-bold tracking-tight">Menu</span>
@@ -140,11 +139,13 @@ export default function AppShell({ children }) {
       </div>
 
       <div className="flex flex-1 flex-col lg:flex-row">
-        <aside className="hidden border-r border-[#d9e2e6] bg-white lg:sticky lg:top-16 lg:block lg:h-[calc(100vh-4rem)] lg:w-64 lg:shrink-0 lg:overflow-y-auto">
+        <aside className="hidden border-r border-slate-200/80 bg-white lg:sticky lg:top-16 lg:block lg:h-[calc(100vh-4rem)] lg:w-60 lg:shrink-0 lg:overflow-y-auto">
           <SidebarNav pathname={pathname} />
         </aside>
 
-        <main className="min-w-0 flex-1 px-4 py-5 sm:px-8 sm:py-8 lg:px-10">{children}</main>
+        <main className="min-w-0 flex-1 px-3 py-4 sm:px-6 sm:py-6 lg:px-8 lg:py-7">
+          <div className="mx-auto w-full max-w-[1440px]">{children}</div>
+        </main>
       </div>
     </div>
   );
