@@ -212,6 +212,20 @@ export default function DashboardContent() {
         </div>
       </section>
 
+      {isLoading && report.raw && (
+        <div
+          aria-label="Refreshing report"
+          aria-live="polite"
+          className="fixed inset-0 z-40 flex items-center justify-center bg-[#132c39]/15 backdrop-blur-[1.5px]"
+          role="status"
+        >
+          <div className="flex items-center gap-3 rounded-xl border border-[#d9e2e6] bg-white px-5 py-3.5 shadow-xl shadow-slate-900/10">
+            <FontAwesomeIcon className="h-4 w-4 animate-spin text-[#006e60]" icon={faRotateRight} />
+            <span className="text-sm font-semibold text-[#132c39]">Refreshing payments…</span>
+          </div>
+        </div>
+      )}
+
       {isLoading && !report.raw && (
         <div aria-label="Loading payment summary" className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
           <MetricCardSkeleton />

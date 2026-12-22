@@ -126,14 +126,19 @@ function SkeletonBlock({ activeTab = 'overview' }) {
   const kpiCount = activeTab === 'traffic-sources' ? 4 : 5;
   return (
     <div className="space-y-5 animate-pulse">
-      <div className={`grid grid-cols-2 gap-3 sm:gap-4 ${kpiCount === 4 ? 'lg:grid-cols-4' : 'lg:grid-cols-5'}`}>
+      <div className={`grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 ${kpiCount === 4 ? 'xl:grid-cols-4' : 'xl:grid-cols-5'}`}>
         {Array.from({ length: kpiCount }, (_, i) => (
-          <div key={i} className={`h-24 rounded-2xl border border-slate-200 bg-white p-4 sm:h-28 sm:p-5 ${kpiCount === 5 && i === 4 ? 'col-span-2 lg:col-span-1' : ''}`}>
+          <div key={i} className={`h-24 rounded-2xl border border-slate-200 bg-white p-4 sm:h-28 sm:p-5 ${kpiCount === 5 && i === 4 ? 'col-span-2 sm:col-span-1' : ''}`}>
             <div className="h-3 w-20 rounded bg-slate-200" />
             <div className="mt-4 h-7 w-16 rounded bg-slate-200" />
             <div className="mt-3 h-3 w-28 rounded bg-slate-100" />
           </div>
         ))}
+      </div>
+
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
+        <div className="h-72 rounded-2xl border border-slate-200 bg-white xl:col-span-7" />
+        <div className="h-72 rounded-2xl border border-slate-200 bg-white xl:col-span-5" />
       </div>
 
       {activeTab === 'daily-comparison' && (
@@ -152,30 +157,19 @@ function SkeletonBlock({ activeTab = 'overview' }) {
           </div>
         </div>
       )}
-
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        <div className="h-72 rounded-2xl border border-slate-200 bg-white lg:col-span-7" />
-        <div className="h-72 rounded-2xl border border-slate-200 bg-white lg:col-span-5" />
-      </div>
     </div>
   );
 }
 
 export default function OfferAnalyticsDashboard({ activeTab = 'overview' }) {
-  const isDailyComparison = activeTab === 'daily-comparison';
-  const [preset, setPreset] = useState(isDailyComparison ? 'custom' : '30d');
+  const [preset, setPreset] = useState(activeTab === 'daily-comparison' ? 'yesterday' : '30d');
   const [customStart, setCustomStart] = useState(() => {
     const d = new Date();
-    d.setDate(d.getDate() - (isDailyComparison ? 1 : 6));
+    d.setDate(d.getDate() - 6);
     return toYmd(d);
   });
   const [customEnd, setCustomEnd] = useState(() => toYmd(new Date()));
-  const [appliedRange, setAppliedRange] = useState(() => {
-    if (!isDailyComparison) return { startDate: '', endDate: '' };
-    const start = new Date();
-    start.setDate(start.getDate() - 1);
-    return { startDate: toYmd(start), endDate: toYmd(new Date()) };
-  });
+  const [appliedRange, setAppliedRange] = useState({ startDate: '', endDate: '' });
   const [showCustomModal, setShowCustomModal] = useState(false);
   const [showMobileFilter, setShowMobileFilter] = useState(false);
 
@@ -184,6 +178,8 @@ export default function OfferAnalyticsDashboard({ activeTab = 'overview' }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [hoveredDay, setHoveredDay] = useState(null);
+  const [pinnedDay, setPinnedDay] = useState(null);
+  const activeDay = hoveredDay || pinnedDay;
   const [lastUpdated, setLastUpdated] = useState('');
   const [secondsLeft, setSecondsLeft] = useState(600);
   const [sourceSearch, setSourceSearch] = useState('');
@@ -320,7 +316,28 @@ export default function OfferAnalyticsDashboard({ activeTab = 'overview' }) {
     ],
     [summary, prevSummary],
   );
-  const trend = data?.daily_trend || [];
+  const trend = useMemo(() => data?.daily_trend || [], [data]);
+  const chartTrend = useMemo(() => {
+    if (activeTab === 'daily-comparison' && trend.length <= 1 && prevData?.start_date && prevData.start_date === prevData.end_date) {
+      const prevRow = prevData.daily_trend?.[prevData.daily_trend.length - 1] || {
+        date: prevData.start_date,
+        page_views: Number(prevSummary.page_views || 0),
+        unique_users: Number(prevSummary.unique_users || 0),
+        sessions: Number(prevSummary.sessions || 0),
+        cta_clicks: Number(prevSummary.cta_clicks || 0),
+        checkout_visits: Number(prevSummary.checkout_visits || 0),
+        checkout_users: Number(prevSummary.checkout_users || 0),
+      };
+      if (trend.length === 0) return [{ ...prevRow, isPreviousComparison: true }];
+      if (prevRow.date !== trend[0]?.date) {
+        return [
+          { ...prevRow, isPreviousComparison: true },
+          { ...trend[0], isPreviousComparison: false },
+        ];
+      }
+    }
+    return trend;
+  }, [activeTab, prevData, prevSummary, trend]);
   const sources = data?.traffic_sources || [];
   const nextPages = data?.next_pages || [];
   const pageActivity = data?.page_activity || [];
@@ -333,6 +350,10 @@ export default function OfferAnalyticsDashboard({ activeTab = 'overview' }) {
   const maxTrendViews = useMemo(
     () => Math.max(1, ...trend.map((d) => Math.max(Number(d.page_views || 0), Number(d.checkout_visits || 0)))),
     [trend],
+  );
+  const maxChartTrendViews = useMemo(
+    () => Math.max(1, ...chartTrend.map((d) => Math.max(Number(d.page_views || 0), Number(d.checkout_visits || 0)))),
+    [chartTrend],
   );
 
   const totalSourceSessions = useMemo(
@@ -426,7 +447,7 @@ export default function OfferAnalyticsDashboard({ activeTab = 'overview' }) {
     <div className="space-y-6 pb-8">
       {/* Top Control Header */}
       <section className="space-y-3 rounded-xl border border-[#d9e2e6] bg-white px-4 py-4 shadow-sm shadow-slate-200/30 sm:space-y-4 sm:px-6 sm:py-5">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between lg:gap-4">
+        <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between xl:gap-4">
           <div className="min-w-0 flex-1">
             <div className="flex items-center justify-between gap-2">
               <h1 className="truncate text-[17px] font-bold leading-tight tracking-tight text-[#132c39] sm:text-2xl">
@@ -564,7 +585,7 @@ export default function OfferAnalyticsDashboard({ activeTab = 'overview' }) {
           </div>
 
           {/* Desktop/Tablet preset bar + Separate Select Date button + Refresh button */}
-          <div className="hidden sm:flex sm:flex-row sm:flex-nowrap sm:items-center sm:gap-2 lg:shrink-0">
+          <div className="hidden sm:flex sm:flex-row sm:flex-wrap sm:items-center sm:gap-2 xl:shrink-0 xl:flex-nowrap">
             <div className="flex max-w-full items-center overflow-x-auto rounded-lg border border-[#d9e2e6] bg-[#f3f6f7] p-1">
               {PRESETS.map((p) => {
                 const active = preset === p.id;
@@ -706,6 +727,20 @@ export default function OfferAnalyticsDashboard({ activeTab = 'overview' }) {
         </div>
       )}
 
+      {loading && data && (
+        <div
+          aria-label="Refreshing analytics"
+          aria-live="polite"
+          className="fixed inset-0 z-40 flex items-center justify-center bg-[#132c39]/15 backdrop-blur-[1.5px]"
+          role="status"
+        >
+          <div className="flex items-center gap-3 rounded-xl border border-[#d9e2e6] bg-white px-5 py-3.5 shadow-xl shadow-slate-900/10">
+            <FontAwesomeIcon className="h-4 w-4 animate-spin text-[#006e60]" icon={faRotateRight} />
+            <span className="text-sm font-semibold text-[#132c39]">Refreshing analytics…</span>
+          </div>
+        </div>
+      )}
+
       {loading && !data ? (
         <SkeletonBlock activeTab={activeTab} />
       ) : (
@@ -713,7 +748,7 @@ export default function OfferAnalyticsDashboard({ activeTab = 'overview' }) {
           {/* ===================== OVERVIEW TAB ===================== */}
           {activeTab === 'overview' && (
             <>
-              <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-5">
                 <KpiCard
                   label="Page Views"
                   value={fmtNum(summary.page_views)}
@@ -741,7 +776,7 @@ export default function OfferAnalyticsDashboard({ activeTab = 'overview' }) {
                   barColor="bg-gradient-to-r from-[#0f766e] to-[#52d8b3]"
                 />
                 <KpiCard
-                  className="col-span-2 lg:col-span-1"
+                  className="col-span-2 sm:col-span-1"
                   label="Form Starts"
                   value={fmtNum(summary.form_starts)}
                   sub={`${fmtNum(summary.form_submits)} form submits`}
@@ -749,8 +784,8 @@ export default function OfferAnalyticsDashboard({ activeTab = 'overview' }) {
                 />
               </div>
 
-              <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-                <section className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)] lg:col-span-8">
+              <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
+                <section className="flex flex-col rounded-2xl border border-slate-200/90 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)] xl:col-span-8">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                       <h2 className="text-base font-bold text-[#132c39]">Daily Traffic &amp; Checkout Trend</h2>
@@ -766,29 +801,43 @@ export default function OfferAnalyticsDashboard({ activeTab = 'overview' }) {
                     </div>
                   </div>
 
-                  <div className="mt-4 flex min-h-[36px] flex-wrap items-center gap-4 rounded-xl border border-[#d9e2e6] bg-[#f3f7f8] px-3.5 py-2 text-xs text-[#526974]">
-                    {hoveredDay ? (
-                      <>
-                        <strong className="text-[#132c39]">{fmtFullDate(hoveredDay.date)}</strong>
-                        <span>Views: <strong className="text-[#132c39]">{fmtNum(hoveredDay.page_views)}</strong></span>
-                        <span>Users: <strong className="text-[#132c39]">{fmtNum(hoveredDay.unique_users)}</strong></span>
-                        <span>CTA: <strong className="text-[#006e60]">{fmtNum(hoveredDay.cta_clicks)}</strong></span>
-                        <span>Checkout: <strong className="text-[#006e60]">{fmtNum(hoveredDay.checkout_visits)}</strong> ({fmtNum(hoveredDay.checkout_users)} users)</span>
-                      </>
-                    ) : (
-                      <span>Hover any bar to inspect exact daily metrics.</span>
-                    )}
+                  <div className="mt-4 flex min-h-[36px] flex-wrap items-center gap-x-4 gap-y-1.5 rounded-xl border border-[#d9e2e6] bg-[#f3f7f8] px-3.5 py-2 text-xs text-[#526974]">
+                    {(() => {
+                      const stripDay = activeDay || trend[trend.length - 1];
+                      if (!stripDay) return <span>No daily metrics available for this range.</span>;
+                      return (
+                        <>
+                          <strong className="text-[#132c39]">{fmtFullDate(stripDay.date)}</strong>
+                          <span className="inline-flex items-center gap-1.5">
+                            <span className="h-2 w-2 shrink-0 rounded-full bg-[#006e60]" />
+                            Views: <strong className="text-[#132c39]">{fmtNum(stripDay.page_views)}</strong>
+                          </span>
+                          <span className="inline-flex items-center gap-1.5">
+                            <span className="h-2 w-2 shrink-0 rounded-full bg-[#0ea5e9]" />
+                            Users: <strong className="text-[#132c39]">{fmtNum(stripDay.unique_users)}</strong>
+                          </span>
+                          <span className="inline-flex items-center gap-1.5">
+                            <span className="h-2 w-2 shrink-0 rounded-full bg-[#f59e0b]" />
+                            CTA: <strong className="text-[#132c39]">{fmtNum(stripDay.cta_clicks)}</strong>
+                          </span>
+                          <span className="inline-flex items-center gap-1.5">
+                            <span className="h-2 w-2 shrink-0 rounded-full bg-[#52d8b3]" />
+                            Checkout: <strong className="text-[#006e60]">{fmtNum(stripDay.checkout_visits)}</strong> ({fmtNum(stripDay.checkout_users)} users)
+                          </span>
+                        </>
+                      );
+                    })()}
                   </div>
 
                   {trend.length > 0 ? (
-                    <div className="mt-4 overflow-x-auto pb-2 pt-28">
-                      <div className="flex h-56 min-w-[420px] items-end gap-2 px-1">
+                    <div className="mt-2 flex flex-1 items-end overflow-x-auto pt-2">
+                      <div className={`flex h-full min-h-[192px] w-full items-end gap-2 px-1 sm:min-h-[220px] ${trend.length > 5 ? 'min-w-[420px]' : ''}`}>
                         {trend.map((day, index) => {
                           const viewsPct = Math.max(4, Math.round((Number(day.page_views || 0) / maxTrendViews) * 100));
                           const checkoutPct = day.checkout_visits > 0
                             ? Math.max(4, Math.round((Number(day.checkout_visits || 0) / maxTrendViews) * 100))
                             : 0;
-                          const active = hoveredDay?.date === day.date;
+                          const active = activeDay?.date === day.date;
                           const tooltipAlign = trend.length > 1 && index === 0
                             ? 'left-0'
                             : trend.length > 1 && index === trend.length - 1
@@ -798,15 +847,15 @@ export default function OfferAnalyticsDashboard({ activeTab = 'overview' }) {
                           return (
                             <button
                               key={day.date}
+                              onClick={() => setPinnedDay((prev) => (prev?.date === day.date ? null : day))}
                               onMouseEnter={() => setHoveredDay(day)}
                               onMouseLeave={() => setHoveredDay(null)}
-                              onFocus={() => setHoveredDay(day)}
                               type="button"
                               className={`group relative flex h-full flex-1 flex-col items-center justify-end gap-1.5 rounded-lg px-1 pt-2 transition ${active ? 'bg-slate-100/80' : 'hover:bg-slate-50'
                                 }`}
                             >
                               {active && (
-                                <div className={`pointer-events-none absolute bottom-[calc(100%+10px)] z-20 w-max rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-left text-[11px] shadow-xl shadow-slate-900/10 ${tooltipAlign}`}>
+                                <div className={`pointer-events-none absolute top-1 z-20 w-max rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-left text-[11px] shadow-xl shadow-slate-900/10 ${tooltipAlign}`}>
                                   <div className="mb-1.5 whitespace-nowrap border-b border-slate-100 pb-1 text-[11px] font-bold text-[#132c39]">
                                     {fmtFullDate(day.date)}
                                   </div>
@@ -859,7 +908,7 @@ export default function OfferAnalyticsDashboard({ activeTab = 'overview' }) {
                   )}
                 </section>
 
-                <section className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)] lg:col-span-4">
+                <section className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)] xl:col-span-4">
                   <h2 className="text-base font-bold text-[#132c39]">Offer Conversion Funnel</h2>
                   <p className="text-xs text-slate-500">Unique user progression from landing to checkout</p>
 
@@ -897,8 +946,8 @@ export default function OfferAnalyticsDashboard({ activeTab = 'overview' }) {
                 </section>
               </div>
 
-              <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-                <section className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)] lg:col-span-7">
+              <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
+                <section className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)] xl:col-span-7">
                   <div className="border-b border-slate-200/80 px-5 py-4">
                     <h2 className="text-base font-bold text-[#132c39]">Top Traffic Sources</h2>
                     <p className="text-xs text-slate-500">Where visitors came from before landing on /option-school-offer</p>
@@ -927,12 +976,12 @@ export default function OfferAnalyticsDashboard({ activeTab = 'overview' }) {
                                 </div>
                               </td>
                               <td className="px-4 py-3">
-                                <span className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ${chip}`}>
+                                <span className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ${chip}`}>
                                   {src.channel}
                                 </span>
                               </td>
                               <td className="px-4 py-3 text-right font-semibold text-[#132c39]">
-                                {fmtNum(src.sessions)} <span className="text-[11px] font-normal text-slate-400">({pct}%)</span>
+                                {fmtNum(src.sessions)} <span className="text-[11px] font-medium text-[#526974]">({pct}%)</span>
                               </td>
                               <td className="px-4 py-3 text-right text-slate-700">{fmtNum(src.users)}</td>
                               <td className="px-5 py-3 text-right text-slate-700">{fmtNum(src.page_views)}</td>
@@ -944,7 +993,7 @@ export default function OfferAnalyticsDashboard({ activeTab = 'overview' }) {
                   </div>
                 </section>
 
-                <section className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)] lg:col-span-5">
+                <section className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)] xl:col-span-5">
                   <div className="border-b border-slate-200/80 px-5 py-4">
                     <h2 className="text-base font-bold text-[#132c39]">Next Pages Visited</h2>
                     <p className="text-xs text-slate-500">Where visitors navigated directly from /option-school-offer</p>
@@ -998,7 +1047,7 @@ export default function OfferAnalyticsDashboard({ activeTab = 'overview' }) {
                     ? `Comparing ${currentRangeLabel} vs Previous ${prevRangeLabel}`
                     : `Selected Period (${currentRangeLabel})`}
                 </p>
-                <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5">
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-5">
                   <KpiCard
                     label="Page Views"
                     value={fmtNum(summary.page_views)}
@@ -1028,7 +1077,7 @@ export default function OfferAnalyticsDashboard({ activeTab = 'overview' }) {
                     barColor="bg-gradient-to-r from-[#0f766e] to-[#52d8b3]"
                   />
                   <KpiCard
-                    className="col-span-2 lg:col-span-1"
+                    className="col-span-2 sm:col-span-1"
                     label="Checkout Opens"
                     value={fmtNum(summary.checkout_visits)}
                     sub={hasPrevComparison ? `Prev: ${fmtNum(prevSummary.checkout_visits)}` : `${fmtNum(summary.checkout_users)} users (not paid)`}
@@ -1036,6 +1085,192 @@ export default function OfferAnalyticsDashboard({ activeTab = 'overview' }) {
                     barColor="bg-gradient-to-r from-[#132c39] to-[#52d8b3]"
                   />
                 </div>
+              </div>
+
+              {dailyComparison.hasPair && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#bce5d8] bg-[#f1faf8] px-4 py-2.5 text-xs text-[#132c39]">
+                  <span className="font-semibold">
+                    Latest full day ({fmtShortDate(dailyComparison.latestDate)}) vs previous ({fmtShortDate(dailyComparison.prevDate)}):
+                  </span>
+                  <div className="flex flex-wrap items-center gap-3 tabular-nums">
+                    <span>
+                      Views: <strong>{fmtNum(dailyComparison.latest.page_views)}</strong> vs {fmtNum(dailyComparison.prev.page_views)}{' '}
+                      <span className="font-bold text-[#006e60]">({fmtDelta(dailyComparison.latest.page_views, dailyComparison.prev.page_views).text})</span>
+                    </span>
+                    <span>
+                      Users: <strong>{fmtNum(dailyComparison.latest.unique_users)}</strong> vs {fmtNum(dailyComparison.prev.unique_users)}
+                    </span>
+                    <span>
+                      Checkout Opens: <strong>{fmtNum(dailyComparison.latest.checkout_visits)}</strong> vs {fmtNum(dailyComparison.prev.checkout_visits)}
+                    </span>
+                  </div>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
+                <section className="flex flex-col rounded-2xl border border-slate-200/90 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)] xl:col-span-7">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-base font-bold text-[#132c39]">Day-by-Day Bar Chart</h2>
+                    <p className="text-xs text-slate-500">Hover any date for full breakdown</p>
+                  </div>
+                  <div className="flex items-center gap-4 text-xs font-medium text-[#526974]">
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="h-2.5 w-2.5 rounded-sm bg-[#006e60]" /> Offer Page Views
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="h-2.5 w-2.5 rounded-sm bg-[#52d8b3]" /> Opened /checkout (not paid)
+                    </span>
+                  </div>
+                </div>
+
+                <div className="mt-4 flex min-h-[36px] flex-wrap items-center gap-x-4 gap-y-1.5 rounded-xl border border-[#d9e2e6] bg-[#f3f7f8] px-3.5 py-2 text-xs text-[#526974]">
+                  {(() => {
+                    const stripDay = activeDay || chartTrend[chartTrend.length - 1];
+                    if (!stripDay) return <span>No daily metrics available for this range.</span>;
+                    return (
+                      <>
+                        <strong className="text-[#132c39]">{fmtFullDate(stripDay.date)}</strong>
+                        <span className="inline-flex items-center gap-1.5">
+                          <span className="h-2 w-2 shrink-0 rounded-full bg-[#006e60]" />
+                          Views: <strong className="text-[#132c39]">{fmtNum(stripDay.page_views)}</strong>
+                        </span>
+                        <span className="inline-flex items-center gap-1.5">
+                          <span className="h-2 w-2 shrink-0 rounded-full bg-[#0ea5e9]" />
+                          Users: <strong className="text-[#132c39]">{fmtNum(stripDay.unique_users)}</strong>
+                        </span>
+                        <span className="inline-flex items-center gap-1.5">
+                          <span className="h-2 w-2 shrink-0 rounded-full bg-[#6366f1]" />
+                          Sessions: <strong className="text-[#132c39]">{fmtNum(stripDay.sessions)}</strong>
+                        </span>
+                        <span className="inline-flex items-center gap-1.5">
+                          <span className="h-2 w-2 shrink-0 rounded-full bg-[#f59e0b]" />
+                          CTA: <strong className="text-[#132c39]">{fmtNum(stripDay.cta_clicks)}</strong>
+                        </span>
+                        <span className="inline-flex items-center gap-1.5">
+                          <span className="h-2 w-2 shrink-0 rounded-full bg-[#52d8b3]" />
+                          Checkout: <strong className="text-[#006e60]">{fmtNum(stripDay.checkout_visits)}</strong> ({fmtNum(stripDay.checkout_users)} users)
+                        </span>
+                      </>
+                    );
+                  })()}
+                </div>
+
+                {chartTrend.length > 0 ? (
+                  <div className="mt-2 flex flex-1 items-end overflow-x-auto pt-2">
+                    <div className={`flex h-full min-h-[192px] w-full items-end gap-2 px-1 sm:min-h-[220px] ${chartTrend.length > 5 ? 'min-w-[460px]' : ''}`}>
+                      {chartTrend.map((day, index) => {
+                        const viewsPct = Math.max(4, Math.round((Number(day.page_views || 0) / maxChartTrendViews) * 100));
+                        const checkoutPct = day.checkout_visits > 0
+                          ? Math.max(4, Math.round((Number(day.checkout_visits || 0) / maxChartTrendViews) * 100))
+                          : 0;
+                        const active = activeDay?.date === day.date;
+                        const tooltipAlign = chartTrend.length > 1 && index === 0
+                          ? 'left-0'
+                          : chartTrend.length > 1 && index === chartTrend.length - 1
+                            ? 'right-0'
+                            : 'left-1/2 -translate-x-1/2';
+                        return (
+                          <button
+                            key={day.date}
+                            onClick={() => setPinnedDay((prev) => (prev?.date === day.date ? null : day))}
+                            onMouseEnter={() => setHoveredDay(day)}
+                            onMouseLeave={() => setHoveredDay(null)}
+                            type="button"
+                            className={`group relative flex h-full flex-1 flex-col items-center justify-end gap-1.5 rounded-lg px-1 pt-2 transition ${active ? 'bg-slate-100/80' : 'hover:bg-slate-50'
+                              }`}
+                          >
+                            {active && (
+                              <div className={`pointer-events-none absolute top-1 z-20 w-max rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-left text-[11px] shadow-xl shadow-slate-900/10 ${tooltipAlign}`}>
+                                <div className="mb-1.5 whitespace-nowrap border-b border-slate-100 pb-1 text-[11px] font-bold text-[#132c39]">
+                                  {fmtFullDate(day.date)}
+                                </div>
+                                <div className="space-y-1.5 tabular-nums">
+                                  <div className="flex items-center justify-between gap-5 whitespace-nowrap">
+                                    <span className="inline-flex items-center gap-1.5 text-slate-600">
+                                      <span className="h-2 w-2 shrink-0 rounded-full bg-[#006e60]" />
+                                      Page Views
+                                    </span>
+                                    <span className="font-bold text-[#132c39]">
+                                      {fmtNum(day.page_views)}{' '}
+                                      <span className="font-normal text-slate-400">({fmtNum(day.unique_users)})</span>
+                                    </span>
+                                  </div>
+                                  <div className="flex items-center justify-between gap-5 whitespace-nowrap">
+                                    <span className="inline-flex items-center gap-1.5 text-slate-600">
+                                      <span className="h-2 w-2 shrink-0 rounded-full bg-[#52d8b3]" />
+                                      Checkout Opens
+                                    </span>
+                                    <span className="font-bold text-[#006e60]">
+                                      {fmtNum(day.checkout_visits)}{' '}
+                                      <span className="font-normal text-slate-400">({fmtNum(day.checkout_users)})</span>
+                                    </span>
+                                  </div>
+                                </div>
+                              </div>
+                            )}
+                            <div className="flex w-full flex-1 items-end justify-center gap-1">
+                              <div className="w-full max-w-[22px] rounded-t-md bg-[#006e60] transition-all group-hover:bg-[#00574c]" style={{ height: `${viewsPct}%` }} />
+                              <div className="w-full max-w-[22px] rounded-t-md bg-[#52d8b3] transition-all group-hover:bg-[#2bb893]" style={{ height: `${checkoutPct}%` }} />
+                            </div>
+                            <span className="whitespace-nowrap text-[10px] font-medium text-slate-500">
+                              {fmtShortDate(day.date)}{day.isPreviousComparison ? ' (Prev)' : ''}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex h-40 items-center justify-center text-sm text-slate-400">
+                    No daily records found for this date range.
+                  </div>
+                )}
+                </section>
+
+                <section className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)] xl:col-span-5">
+                  <div className="border-b border-slate-200/80 px-5 py-4">
+                    <h2 className="text-base font-bold text-[#132c39]">Page Activity</h2>
+                    <p className="text-xs text-slate-500">Event counts include repeat actions by the same user</p>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-sm tabular-nums">
+                      <thead className="border-b border-slate-100 bg-slate-50/80 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                        <tr>
+                          <th className="w-10 px-4 py-3">#</th>
+                          <th className="px-3 py-3">Event Name</th>
+                          <th className="px-3 py-3 text-right">Users</th>
+                          <th className="px-4 py-3 text-right">Count</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {pageActivity.map((ev, idx) => {
+                          const pct = Math.max(3, Math.round((Number(ev.event_count || 0) / maxEventCount) * 100));
+                          return (
+                            <tr key={ev.event_name} className="transition hover:bg-[#f1faf8]">
+                              <td className="px-4 py-2.5 text-xs font-medium text-slate-400">{idx + 1}.</td>
+                              <td className="px-3 py-2.5">
+                                <div className="text-sm font-medium text-[#526974]">{ev.event_name}</div>
+                                <div className="mt-1 h-1.5 w-full max-w-[140px] overflow-hidden rounded-full bg-[#e6eef0]">
+                                  <div className="h-full rounded-full bg-[#006e60]" style={{ width: `${pct}%` }} />
+                                </div>
+                              </td>
+                              <td className="px-3 py-2.5 text-right text-xs text-slate-700">{fmtNum(ev.active_users)}</td>
+                              <td className="px-4 py-2.5 text-right text-xs font-semibold text-[#132c39]">{fmtNum(ev.event_count)}</td>
+                            </tr>
+                          );
+                        })}
+                        {pageActivity.length === 0 && (
+                          <tr>
+                            <td colSpan={4} className="px-5 py-10 text-center text-xs text-slate-400">
+                              No page activity events found for this range.
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
               </div>
 
               {hasPrevComparison && (
@@ -1092,175 +1327,6 @@ export default function OfferAnalyticsDashboard({ activeTab = 'overview' }) {
                   </div>
                 </section>
               )}
-
-              {dailyComparison.hasPair && (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#bce5d8] bg-[#f1faf8] px-4 py-2.5 text-xs text-[#132c39]">
-                  <span className="font-semibold">
-                    Latest full day ({fmtShortDate(dailyComparison.latestDate)}) vs previous ({fmtShortDate(dailyComparison.prevDate)}):
-                  </span>
-                  <div className="flex flex-wrap items-center gap-3 tabular-nums">
-                    <span>
-                      Views: <strong>{fmtNum(dailyComparison.latest.page_views)}</strong> vs {fmtNum(dailyComparison.prev.page_views)}{' '}
-                      <span className="font-bold text-[#006e60]">({fmtDelta(dailyComparison.latest.page_views, dailyComparison.prev.page_views).text})</span>
-                    </span>
-                    <span>
-                      Users: <strong>{fmtNum(dailyComparison.latest.unique_users)}</strong> vs {fmtNum(dailyComparison.prev.unique_users)}
-                    </span>
-                    <span>
-                      Checkout Opens: <strong>{fmtNum(dailyComparison.latest.checkout_visits)}</strong> vs {fmtNum(dailyComparison.prev.checkout_visits)}
-                    </span>
-                  </div>
-                </div>
-              )}
-
-              <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-                <section className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)] lg:col-span-7">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <h2 className="text-base font-bold text-[#132c39]">Day-by-Day Bar Chart</h2>
-                    <p className="text-xs text-slate-500">Hover any date for full breakdown</p>
-                  </div>
-                  <div className="flex items-center gap-4 text-xs font-medium text-[#526974]">
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="h-2.5 w-2.5 rounded-sm bg-[#006e60]" /> Offer Page Views
-                    </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="h-2.5 w-2.5 rounded-sm bg-[#52d8b3]" /> Opened /checkout (not paid)
-                    </span>
-                  </div>
-                </div>
-
-                <div className="mt-4 flex min-h-[36px] flex-wrap items-center gap-4 rounded-xl border border-[#d9e2e6] bg-[#f3f7f8] px-3.5 py-2 text-xs text-[#526974]">
-                  {hoveredDay ? (
-                    <>
-                      <strong className="text-[#132c39]">{fmtFullDate(hoveredDay.date)}</strong>
-                      <span>Views: <strong className="text-[#132c39]">{fmtNum(hoveredDay.page_views)}</strong></span>
-                      <span>Users: <strong className="text-[#132c39]">{fmtNum(hoveredDay.unique_users)}</strong></span>
-                      <span>Sessions: <strong className="text-[#132c39]">{fmtNum(hoveredDay.sessions)}</strong></span>
-                      <span>CTA: <strong className="text-[#006e60]">{fmtNum(hoveredDay.cta_clicks)}</strong></span>
-                      <span>Checkout: <strong className="text-[#006e60]">{fmtNum(hoveredDay.checkout_visits)}</strong> ({fmtNum(hoveredDay.checkout_users)} users)</span>
-                    </>
-                  ) : (
-                    <span>Hover any bar to inspect exact daily metrics.</span>
-                  )}
-                </div>
-
-                {trend.length > 0 ? (
-                  <div className="mt-4 overflow-x-auto pb-2 pt-28">
-                    <div className="flex h-60 min-w-[460px] items-end gap-2 px-1">
-                      {trend.map((day, index) => {
-                        const viewsPct = Math.max(4, Math.round((Number(day.page_views || 0) / maxTrendViews) * 100));
-                        const checkoutPct = day.checkout_visits > 0
-                          ? Math.max(4, Math.round((Number(day.checkout_visits || 0) / maxTrendViews) * 100))
-                          : 0;
-                        const active = hoveredDay?.date === day.date;
-                        const tooltipAlign = trend.length > 1 && index === 0
-                          ? 'left-0'
-                          : trend.length > 1 && index === trend.length - 1
-                            ? 'right-0'
-                            : 'left-1/2 -translate-x-1/2';
-                        return (
-                          <button
-                            key={day.date}
-                            onMouseEnter={() => setHoveredDay(day)}
-                            onMouseLeave={() => setHoveredDay(null)}
-                            onFocus={() => setHoveredDay(day)}
-                            type="button"
-                            className={`group relative flex h-full flex-1 flex-col items-center justify-end gap-1.5 rounded-lg px-1 pt-2 transition ${active ? 'bg-slate-100/80' : 'hover:bg-slate-50'
-                              }`}
-                          >
-                            {active && (
-                              <div className={`pointer-events-none absolute bottom-[calc(100%+10px)] z-20 w-max rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-left text-[11px] shadow-xl shadow-slate-900/10 ${tooltipAlign}`}>
-                                <div className="mb-1.5 whitespace-nowrap border-b border-slate-100 pb-1 text-[11px] font-bold text-[#132c39]">
-                                  {fmtFullDate(day.date)}
-                                </div>
-                                <div className="space-y-1.5 tabular-nums">
-                                  <div className="flex items-center justify-between gap-5 whitespace-nowrap">
-                                    <span className="inline-flex items-center gap-1.5 text-slate-600">
-                                      <span className="h-2 w-2 shrink-0 rounded-full bg-[#006e60]" />
-                                      Page Views
-                                    </span>
-                                    <span className="font-bold text-[#132c39]">
-                                      {fmtNum(day.page_views)}{' '}
-                                      <span className="font-normal text-slate-400">({fmtNum(day.unique_users)})</span>
-                                    </span>
-                                  </div>
-                                  <div className="flex items-center justify-between gap-5 whitespace-nowrap">
-                                    <span className="inline-flex items-center gap-1.5 text-slate-600">
-                                      <span className="h-2 w-2 shrink-0 rounded-full bg-[#52d8b3]" />
-                                      Checkout Opens
-                                    </span>
-                                    <span className="font-bold text-[#006e60]">
-                                      {fmtNum(day.checkout_visits)}{' '}
-                                      <span className="font-normal text-slate-400">({fmtNum(day.checkout_users)})</span>
-                                    </span>
-                                  </div>
-                                </div>
-                              </div>
-                            )}
-                            <div className="flex w-full flex-1 items-end justify-center gap-1">
-                              <div className="w-full max-w-[22px] rounded-t-md bg-[#006e60] transition-all group-hover:bg-[#00574c]" style={{ height: `${viewsPct}%` }} />
-                              <div className="w-full max-w-[22px] rounded-t-md bg-[#52d8b3] transition-all group-hover:bg-[#2bb893]" style={{ height: `${checkoutPct}%` }} />
-                            </div>
-                            <span className="whitespace-nowrap text-[10px] font-medium text-slate-500">
-                              {fmtShortDate(day.date)}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                ) : (
-                  <div className="flex h-40 items-center justify-center text-sm text-slate-400">
-                    No daily records found for this date range.
-                  </div>
-                )}
-                </section>
-
-                <section className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)] lg:col-span-5">
-                  <div className="border-b border-slate-200/80 px-5 py-4">
-                    <h2 className="text-base font-bold text-[#132c39]">Page Activity</h2>
-                    <p className="text-xs text-slate-500">Event counts include repeat actions by the same user</p>
-                  </div>
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left text-sm tabular-nums">
-                      <thead className="border-b border-slate-100 bg-slate-50/80 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                        <tr>
-                          <th className="w-10 px-4 py-3">#</th>
-                          <th className="px-3 py-3">Event Name</th>
-                          <th className="px-3 py-3 text-right">Users</th>
-                          <th className="px-4 py-3 text-right">Count</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100">
-                        {pageActivity.map((ev, idx) => {
-                          const pct = Math.max(3, Math.round((Number(ev.event_count || 0) / maxEventCount) * 100));
-                          return (
-                            <tr key={ev.event_name} className="transition hover:bg-[#f1faf8]">
-                              <td className="px-4 py-2.5 text-xs font-medium text-slate-400">{idx + 1}.</td>
-                              <td className="px-3 py-2.5">
-                                <div className="text-sm font-medium text-[#526974]">{ev.event_name}</div>
-                                <div className="mt-1 h-1.5 w-full max-w-[140px] overflow-hidden rounded-full bg-[#e6eef0]">
-                                  <div className="h-full rounded-full bg-[#006e60]" style={{ width: `${pct}%` }} />
-                                </div>
-                              </td>
-                              <td className="px-3 py-2.5 text-right text-xs text-slate-700">{fmtNum(ev.active_users)}</td>
-                              <td className="px-4 py-2.5 text-right text-xs font-semibold text-[#132c39]">{fmtNum(ev.event_count)}</td>
-                            </tr>
-                          );
-                        })}
-                        {pageActivity.length === 0 && (
-                          <tr>
-                            <td colSpan={4} className="px-5 py-10 text-center text-xs text-slate-400">
-                              No page activity events found for this range.
-                            </td>
-                          </tr>
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-                </section>
-              </div>
 
               <section className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
                 <div className="border-b border-slate-200/80 px-5 py-4">
@@ -1336,8 +1402,8 @@ export default function OfferAnalyticsDashboard({ activeTab = 'overview' }) {
                 })}
               </div>
 
-              <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-                <section className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)] lg:col-span-7">
+              <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
+                <section className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)] xl:col-span-7">
                   <div className="flex flex-col gap-3 border-b border-slate-200/80 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
                     <div>
                       <h2 className="text-base font-bold text-[#132c39]">All Acquisition Sources</h2>
@@ -1385,12 +1451,12 @@ export default function OfferAnalyticsDashboard({ activeTab = 'overview' }) {
                                   </div>
                                 </td>
                                 <td className="px-4 py-3">
-                                  <span className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ${chip}`}>
+                                  <span className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ${chip}`}>
                                     {src.channel}
                                   </span>
                                 </td>
                                 <td className="px-4 py-3 text-right font-semibold text-[#132c39]">
-                                  {fmtNum(src.sessions)} <span className="text-[11px] font-normal text-slate-400">({pct}%)</span>
+                                  {fmtNum(src.sessions)} <span className="text-[11px] font-medium text-[#526974]">({pct}%)</span>
                                 </td>
                                 <td className="px-4 py-3 text-right text-slate-700">{fmtNum(src.users)}</td>
                                 <td className="px-5 py-3 text-right text-slate-700">{fmtNum(src.page_views)}</td>
@@ -1445,7 +1511,7 @@ export default function OfferAnalyticsDashboard({ activeTab = 'overview' }) {
                   })()}
                 </section>
 
-                <section className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)] lg:col-span-5">
+                <section className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)] xl:col-span-5">
                   <div className="border-b border-slate-200/80 px-5 py-4">
                     <h2 className="text-base font-bold text-[#132c39]">Next Pages Visited</h2>
                     <p className="text-xs text-slate-500">Exit &amp; checkout paths directly from /option-school-offer</p>
