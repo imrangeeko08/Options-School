@@ -153,7 +153,8 @@ const ALL_COLUMNS = [
     render: (record) => {
       const active = String(record.membership_status || '').toLowerCase() === 'active';
       return (
-        <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-bold ${active ? 'bg-[#e3f6ef] text-[#006e60] ring-1 ring-[#bce5d8]' : 'bg-[#fff4d9] text-[#986300] ring-1 ring-[#f4dfab]'}`}>
+        <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${active ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200' : 'bg-amber-50 text-amber-700 ring-1 ring-amber-200'}`}>
+          <span className={`h-1.5 w-1.5 rounded-full ${active ? 'bg-emerald-500' : 'bg-amber-500'}`} />
           {record.membership_status || 'Pending'}
         </span>
       );
@@ -204,6 +205,7 @@ const DEFAULT_VISIBLE_IDS = ALL_COLUMNS.filter((col) => col.defaultVisible).map(
 
 export default function PromoReportTable({ records, report, busy, onDownload }) {
   const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [scrollState, setScrollState] = useState({ left: false, right: false });
@@ -215,11 +217,21 @@ export default function PromoReportTable({ records, report, busy, onDownload }) 
     return visibleIds.map((id) => columnMap.get(id)).filter(Boolean);
   }, [visibleIds]);
 
+  const statusCounts = useMemo(() => {
+    const active = records.filter((r) => String(r.membership_status || '').toLowerCase() === 'active').length;
+    return { all: records.length, active, other: Math.max(0, records.length - active) };
+  }, [records]);
+
   const visibleRecords = useMemo(() => {
     const query = search.trim().toLowerCase();
-    if (!query) return records;
-    return records.filter((record) => Object.values(record).some((value) => String(value ?? '').toLowerCase().includes(query)));
-  }, [records, search]);
+    return records.filter((record) => {
+      const isActive = String(record.membership_status || '').toLowerCase() === 'active';
+      if (statusFilter === 'active' && !isActive) return false;
+      if (statusFilter === 'other' && isActive) return false;
+      if (!query) return true;
+      return Object.values(record).some((value) => String(value ?? '').toLowerCase().includes(query));
+    });
+  }, [records, search, statusFilter]);
 
   const effectiveSize = pageSize === 'all' ? Math.max(visibleRecords.length, 1) : pageSize;
   const totalPages = Math.max(1, Math.ceil(visibleRecords.length / effectiveSize));
@@ -255,14 +267,43 @@ export default function PromoReportTable({ records, report, busy, onDownload }) 
   }
 
   return (
-    <section className="rounded-xl border border-[#d9e2e6] bg-white shadow-sm shadow-slate-200/30" id="payments">
-      <div className="flex flex-col gap-4 rounded-t-xl border-b border-[#d9e2e6] px-5 py-5 sm:px-6 xl:flex-row xl:items-center xl:justify-between">
+    <section className="rounded-2xl border border-slate-200/90 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)]" id="payments">
+      <div className="flex flex-col gap-3.5 rounded-t-2xl border-b border-slate-200/80 px-4 py-4 sm:gap-4 sm:px-6 sm:py-5 xl:flex-row xl:items-center xl:justify-between">
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-lg font-bold text-[#132c39]">Payments</h2>
-            {report.raw && <span className="rounded-full bg-[#eaf0f2] px-2.5 py-0.5 text-[11px] font-semibold text-[#526974]">{records.length.toLocaleString('en-IN')} records</span>}
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h2 className="text-lg font-bold text-slate-900">Payments</h2>
+            {report.raw && (
+              <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600">
+                {visibleRecords.length.toLocaleString('en-IN')} shown
+              </span>
+            )}
           </div>
-          <p className="mt-1 text-sm text-[#526974]">Search enrollments, orders, payment IDs or a student&apos;s contact details.</p>
+          <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+            {[
+              { id: 'all', label: 'All', count: statusCounts.all },
+              { id: 'active', label: 'Active', count: statusCounts.active },
+              { id: 'other', label: 'Expired / Other', count: statusCounts.other },
+            ].map((pill) => {
+              const selected = statusFilter === pill.id;
+              return (
+                <button
+                  key={pill.id}
+                  onClick={() => { setStatusFilter(pill.id); setCurrentPage(1); }}
+                  type="button"
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition ${
+                    selected
+                      ? 'bg-[#132c39] text-white shadow-sm'
+                      : 'bg-[#eef3f5] text-[#526974] hover:bg-[#e2eaed] hover:text-[#132c39]'
+                  }`}
+                >
+                  <span>{pill.label}</span>
+                  <span className={`rounded-full px-1.5 py-0.5 text-[10px] leading-none tabular-nums ${selected ? 'bg-white/20 text-white' : 'bg-white text-slate-600'}`}>
+                    {pill.count.toLocaleString('en-IN')}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap xl:shrink-0">
@@ -312,7 +353,7 @@ export default function PromoReportTable({ records, report, busy, onDownload }) 
         {scrollState.left && (
           <button
             aria-label="Scroll table left"
-            className="absolute left-0 top-1/2 z-20 inline-flex h-8 w-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-lg bg-[#006e60] text-white shadow-md shadow-slate-900/20 transition hover:bg-[#00574c]"
+            className="absolute left-0 top-1/2 z-20 hidden h-8 w-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-lg bg-[#006e60] text-white shadow-md shadow-slate-900/20 transition hover:bg-[#00574c] sm:inline-flex"
             onClick={() => scrollTable(-1)}
             type="button"
           >
@@ -322,7 +363,7 @@ export default function PromoReportTable({ records, report, busy, onDownload }) 
         {scrollState.right && (
           <button
             aria-label="Scroll table right"
-            className="absolute right-0 top-1/2 z-20 inline-flex h-8 w-8 -translate-y-1/2 translate-x-1/2 items-center justify-center rounded-lg bg-[#006e60] text-white shadow-md shadow-slate-900/20 transition hover:bg-[#00574c]"
+            className="absolute right-0 top-1/2 z-20 hidden h-8 w-8 -translate-y-1/2 translate-x-1/2 items-center justify-center rounded-lg bg-[#006e60] text-white shadow-md shadow-slate-900/20 transition hover:bg-[#00574c] sm:inline-flex"
             onClick={() => scrollTable(1)}
             type="button"
           >
@@ -330,12 +371,12 @@ export default function PromoReportTable({ records, report, busy, onDownload }) 
           </button>
         )}
         <div
-          className="overflow-x-auto rounded-b-xl"
+          className="overflow-x-auto rounded-b-2xl"
           onScroll={updateScrollButtons}
           ref={tableScrollRef}
         >
         <table className="w-full whitespace-nowrap text-left text-sm tabular-nums">
-          <thead className="bg-[#eaf0f2] text-[11px] font-bold uppercase tracking-[0.11em] text-[#526974]">
+          <thead className="bg-slate-50/90 text-[11px] font-bold uppercase tracking-[0.09em] text-slate-500 border-b border-slate-200/80">
             <tr>
               {activeColumns.map((col) => (
                 <th className={`px-4 py-3.5 ${col.thClass || ''}`} key={col.id}>{col.label}</th>
@@ -369,7 +410,7 @@ export default function PromoReportTable({ records, report, busy, onDownload }) 
       )}
 
       {report.raw && visibleRecords.length > 0 && (
-        <div className="flex flex-col gap-3 rounded-b-xl border-t border-[#d9e2e6] bg-[#fafcfd] px-5 py-3.5 text-sm text-[#526974] sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <div className="flex flex-col items-center gap-3 rounded-b-2xl border-t border-[#d9e2e6] bg-[#fafcfd] px-4 py-3.5 text-center text-xs text-[#526974] sm:flex-row sm:justify-between sm:px-6 sm:text-left sm:text-sm">
           <span>
             Showing <strong className="font-semibold text-[#132c39]">{startIndex + 1}–{Math.min(startIndex + paginatedRecords.length, visibleRecords.length)}</strong> of{' '}
             <strong className="font-semibold text-[#132c39]">{visibleRecords.length.toLocaleString('en-IN')}</strong>

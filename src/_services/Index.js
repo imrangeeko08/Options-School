@@ -82,6 +82,8 @@ export async function getMcxOptionData(params) {
   }
 }
 
-export function getPartnerPromoReport() {
-  return fetchData('GET', process.env.PARTNER_PROMO_REPORT, { promo_code: process.env.PARTNER_PROMO_CODE }, { includeRaw: true });
+export function getPartnerPromoReport(options = {}) {
+  const params = { promo_code: process.env.PARTNER_PROMO_CODE };
+  if (options.refresh) params.refresh = '1';
+  return fetchData('GET', process.env.PARTNER_PROMO_REPORT, params, { includeRaw: true });
 }
