@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faArrowRight, faCalendarDays, faRotateRight, faSliders } from '@fortawesome/free-solid-svg-icons';
+import { getOfferAnalyticsData } from '@/services';
 
 const PRESETS = [
   { id: 'today', label: 'Today' },
@@ -10,7 +11,6 @@ const PRESETS = [
   { id: '7d', label: '7D' },
   { id: '30d', label: '30D' },
   { id: '90d', label: '90D' },
-  { id: 'custom', label: 'Custom' },
 ];
 
 const CHANNEL_STYLES = {
@@ -127,15 +127,20 @@ function SkeletonBlock() {
 }
 
 export default function OfferAnalyticsDashboard({ activeTab = 'overview' }) {
-  const defaultPreset = activeTab === 'daily-comparison' ? '30d' : '30d';
-  const [preset, setPreset] = useState(defaultPreset);
+  const isDailyComparison = activeTab === 'daily-comparison';
+  const [preset, setPreset] = useState(isDailyComparison ? 'custom' : '30d');
   const [customStart, setCustomStart] = useState(() => {
     const d = new Date();
-    d.setDate(d.getDate() - 6);
+    d.setDate(d.getDate() - (isDailyComparison ? 1 : 6));
     return toYmd(d);
   });
   const [customEnd, setCustomEnd] = useState(() => toYmd(new Date()));
-  const [appliedRange, setAppliedRange] = useState({ startDate: '', endDate: '' });
+  const [appliedRange, setAppliedRange] = useState(() => {
+    if (!isDailyComparison) return { startDate: '', endDate: '' };
+    const start = new Date();
+    start.setDate(start.getDate() - 1);
+    return { startDate: toYmd(start), endDate: toYmd(new Date()) };
+  });
   const [showCustomModal, setShowCustomModal] = useState(false);
   const [showMobileFilter, setShowMobileFilter] = useState(false);
 
@@ -146,6 +151,9 @@ export default function OfferAnalyticsDashboard({ activeTab = 'overview' }) {
   const [lastUpdated, setLastUpdated] = useState('');
   const [secondsLeft, setSecondsLeft] = useState(600);
   const [sourceSearch, setSourceSearch] = useState('');
+  const [sourcesPage, setSourcesPage] = useState(1);
+  const [pagesPage, setPagesPage] = useState(1);
+  const ANALYTICS_PAGE_SIZE = 10;
 
   const fmtCountdown = (sec) => {
     const m = String(Math.floor(sec / 60)).padStart(2, '0');
@@ -157,27 +165,26 @@ export default function OfferAnalyticsDashboard({ activeTab = 'overview' }) {
     setLoading(true);
     setError('');
     try {
-      const qs = new URLSearchParams({
+      const params = {
         page_path: '/option-school-offer',
         host: 'www.niftytrader.in',
-      });
+      };
 
       if (selectedPreset === 'custom' && rangeOverride?.startDate && rangeOverride?.endDate) {
-        qs.set('startDate', rangeOverride.startDate);
-        qs.set('endDate', rangeOverride.endDate);
+        params.startDate = rangeOverride.startDate;
+        params.endDate = rangeOverride.endDate;
       } else {
-        qs.set('preset', selectedPreset === 'custom' ? '30d' : selectedPreset);
+        params.preset = selectedPreset === 'custom' ? '30d' : selectedPreset;
       }
 
-      if (refresh) qs.set('refresh', '1');
+      if (refresh) params.refresh = '1';
 
-      const res = await fetch(`/api/offer-analytics?${qs.toString()}`, { cache: 'no-store' });
-      const json = await res.json();
-      if (!res.ok || !json?.status || !json?.data) {
-        throw new Error(json?.message || 'Failed to load offer analytics');
+      const result = await getOfferAnalyticsData(params);
+      if (!result?.status || !result?.data) {
+        throw new Error(result?.message || 'Failed to load offer analytics');
       }
-      setData(json.data);
-      const meta = json.data.cache_meta;
+      setData(result.data);
+      const meta = result.data.cache_meta;
       const fetchedTs = meta?.fetched_at || Date.now();
       const expiresTs = meta?.expires_at || fetchedTs + 600_000;
       setLastUpdated(
@@ -325,7 +332,7 @@ export default function OfferAnalyticsDashboard({ activeTab = 'overview' }) {
   return (
     <div className="space-y-6 pb-8">
       {/* Top Control Header */}
-      <section className="space-y-3 rounded-2xl border border-slate-200/90 bg-white px-4 py-4 shadow-[0_1px_3px_rgba(15,23,42,0.03)] sm:space-y-4 sm:px-6 sm:py-5">
+      <section className="space-y-3 rounded-xl border border-[#d9e2e6] bg-white px-4 py-4 shadow-sm shadow-slate-200/30 sm:space-y-4 sm:px-6 sm:py-5">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between lg:gap-4">
           <div className="min-w-0 flex-1">
             <div className="flex items-center justify-between gap-2">
@@ -341,12 +348,12 @@ export default function OfferAnalyticsDashboard({ activeTab = 'overview' }) {
                   onClick={() => setShowMobileFilter((v) => !v)}
                   aria-expanded={showMobileFilter}
                   aria-label="Filter timeframe"
-                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#d9e2e6] bg-[#eef3f5] px-2.5 text-xs font-semibold text-[#132c39] transition hover:bg-[#e2eaed]"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#b8c8ce] bg-white px-2.5 text-xs font-semibold text-[#132c39] transition hover:bg-[#eff6f6]"
                 >
                   <FontAwesomeIcon className="h-3.5 w-3.5 text-[#006e60]" icon={faSliders} />
                   <span>
                     {preset === 'custom' && appliedRange.startDate
-                      ? 'Custom'
+                      ? `${fmtShortDate(appliedRange.startDate)} – ${fmtShortDate(appliedRange.endDate)}`
                       : PRESETS.find((p) => p.id === preset)?.label || '30D'}
                   </span>
                 </button>
@@ -356,7 +363,7 @@ export default function OfferAnalyticsDashboard({ activeTab = 'overview' }) {
                   disabled={loading}
                   onClick={() => loadAnalytics(preset, appliedRange, true)}
                   aria-label="Reload analytics"
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#132c39] text-white shadow-sm transition hover:bg-[#0c202a] disabled:opacity-60"
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#b8c8ce] bg-white text-[#006e60] shadow-sm shadow-slate-200/30 transition hover:bg-[#eff6f6] disabled:opacity-60"
                 >
                   <FontAwesomeIcon className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} icon={faRotateRight} />
                 </button>
@@ -368,8 +375,8 @@ export default function OfferAnalyticsDashboard({ activeTab = 'overview' }) {
                       onClick={() => setShowMobileFilter(false)}
                       aria-hidden="true"
                     />
-                    <div className="absolute right-0 top-11 z-40 w-44 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl shadow-slate-900/10">
-                      <p className="px-2.5 pb-1 pt-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    <div className="absolute right-0 top-11 z-40 w-44 rounded-xl border border-[#d9e2e6] bg-white p-1.5 shadow-xl shadow-slate-900/10">
+                      <p className="px-2.5 pb-1 pt-1 text-[10px] font-bold uppercase tracking-wider text-[#526974]">
                         Time Frame
                       </p>
                       {PRESETS.map((p) => {
@@ -380,22 +387,38 @@ export default function OfferAnalyticsDashboard({ activeTab = 'overview' }) {
                             type="button"
                             onClick={() => {
                               setShowMobileFilter(false);
-                              if (p.id === 'custom') {
-                                setShowCustomModal(true);
-                              } else {
-                                setPreset(p.id);
-                              }
+                              setPreset(p.id);
                             }}
                             className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs font-semibold transition ${active
-                              ? 'bg-[#132c39] text-white'
-                              : 'text-[#526974] hover:bg-[#f1faf8] hover:text-[#132c39]'
+                              ? 'bg-[#e3f6ef] text-[#006e60] ring-1 ring-[#bce5d8]'
+                              : 'text-[#526974] hover:bg-[#f3f6f7] hover:text-[#132c39]'
                               }`}
                           >
                             <span>{p.label}</span>
-                            {active && <span className="h-1.5 w-1.5 rounded-full bg-[#52d8b3]" />}
+                            {active && <span className="h-1.5 w-1.5 rounded-full bg-[#006e60]" />}
                           </button>
                         );
                       })}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowMobileFilter(false);
+                          setShowCustomModal(true);
+                        }}
+                        className={`mt-1 flex w-full items-center justify-between rounded-lg border-t border-[#eaf0f2] px-2.5 py-2 text-left text-xs font-semibold transition ${
+                          preset === 'custom'
+                            ? 'bg-[#e3f6ef] text-[#006e60] ring-1 ring-[#bce5d8]'
+                            : 'text-[#132c39] hover:bg-[#f3f6f7]'
+                        }`}
+                      >
+                        <span className="inline-flex items-center gap-1.5">
+                          <FontAwesomeIcon className="h-3 w-3 text-[#006e60]" icon={faCalendarDays} />
+                          {preset === 'custom' && appliedRange.startDate
+                            ? `${fmtShortDate(appliedRange.startDate)} – ${fmtShortDate(appliedRange.endDate)}`
+                            : 'Select date'}
+                        </span>
+                        {preset === 'custom' && <span className="h-1.5 w-1.5 rounded-full bg-[#006e60]" />}
+                      </button>
                     </div>
                   </>
                 )}
@@ -447,41 +470,51 @@ export default function OfferAnalyticsDashboard({ activeTab = 'overview' }) {
             </p>
           </div>
 
-          {/* Desktop/Tablet preset bar + Refresh button */}
+          {/* Desktop/Tablet preset bar + Separate Select Date button + Refresh button */}
           <div className="hidden sm:flex sm:flex-row sm:flex-nowrap sm:items-center sm:gap-2 lg:shrink-0">
-            <div className="flex max-w-full items-center overflow-x-auto rounded-xl border border-[#d9e2e6] bg-[#eef3f5] p-1">
+            <div className="flex max-w-full items-center overflow-x-auto rounded-lg border border-[#d9e2e6] bg-[#f3f6f7] p-1">
               {PRESETS.map((p) => {
                 const active = preset === p.id;
                 return (
                   <button
                     key={p.id}
-                    onClick={() => {
-                      if (p.id === 'custom') {
-                        setShowCustomModal(true);
-                      } else {
-                        setPreset(p.id);
-                      }
-                    }}
+                    onClick={() => setPreset(p.id)}
                     type="button"
-                    className={`whitespace-nowrap rounded-lg px-2.5 py-1.5 text-center text-xs font-semibold transition ${active ? 'bg-[#132c39] text-white shadow-sm' : 'text-[#526974] hover:text-[#132c39]'
+                    className={`whitespace-nowrap rounded-md px-2.5 py-1.5 text-center text-xs font-semibold transition ${active ? 'bg-[#006e60] text-white shadow-sm' : 'text-[#526974] hover:text-[#132c39]'
                       }`}
                   >
-                    {p.id === 'custom' && preset === 'custom' && appliedRange.startDate
-                      ? `${fmtShortDate(appliedRange.startDate)} – ${fmtShortDate(appliedRange.endDate)}`
-                      : p.label}
+                    {p.label}
                   </button>
                 );
               })}
             </div>
 
             <button
-              className="inline-flex h-9 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#132c39] px-3.5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#0c202a] disabled:opacity-60"
+              aria-label="Select custom date range"
+              className={`inline-flex h-9 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg border px-3 text-xs font-semibold shadow-sm shadow-slate-200/30 transition ${
+                preset === 'custom' && appliedRange.startDate
+                  ? 'border-[#006e60] bg-[#e3f6ef] text-[#006e60] ring-1 ring-[#bce5d8] hover:bg-[#d5f0e5]'
+                  : 'border-[#b8c8ce] bg-white text-[#132c39] hover:bg-[#eff6f6]'
+              }`}
+              onClick={() => setShowCustomModal(true)}
+              type="button"
+            >
+              <FontAwesomeIcon className="h-3.5 w-3.5 text-[#006e60]" icon={faCalendarDays} />
+              <span>
+                {preset === 'custom' && appliedRange.startDate
+                  ? `${fmtShortDate(appliedRange.startDate)} – ${fmtShortDate(appliedRange.endDate)}`
+                  : 'Select date'}
+              </span>
+            </button>
+
+            <button
+              className="inline-flex h-9 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-[#b8c8ce] bg-white px-3.5 text-xs font-semibold text-[#132c39] shadow-sm shadow-slate-200/30 transition hover:bg-[#eff6f6] disabled:cursor-wait disabled:opacity-60"
               disabled={loading}
               onClick={() => loadAnalytics(preset, appliedRange, true)}
               type="button"
             >
-              <FontAwesomeIcon className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} icon={faRotateRight} />
-              <span>{loading ? 'Loading…' : 'Refresh'}</span>
+              <FontAwesomeIcon className={`h-3.5 w-3.5 text-[#006e60] ${loading ? 'animate-spin' : ''}`} icon={faRotateRight} />
+              <span>Refresh</span>
             </button>
           </div>
         </div>
@@ -552,13 +585,13 @@ export default function OfferAnalyticsDashboard({ activeTab = 'overview' }) {
               <button
                 type="button"
                 onClick={() => setShowCustomModal(false)}
-                className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 hover:text-slate-900"
+                className="rounded-lg border border-[#b8c8ce] bg-white px-4 py-2 text-xs font-semibold text-[#132c39] transition hover:bg-[#eff6f6]"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="rounded-xl bg-[#132c39] px-5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-[#0c202a]"
+                className="rounded-lg bg-[#006e60] px-5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-[#00574c]"
               >
                 Apply Date Range
               </button>
@@ -632,7 +665,7 @@ export default function OfferAnalyticsDashboard({ activeTab = 'overview' }) {
                     </div>
                     <div className="flex items-center gap-4 text-xs font-medium text-[#526974]">
                       <span className="inline-flex items-center gap-1.5">
-                        <span className="h-2.5 w-2.5 rounded-sm bg-[#132c39]" /> Page Views
+                        <span className="h-2.5 w-2.5 rounded-sm bg-[#006e60]" /> Page Views
                       </span>
                       <span className="inline-flex items-center gap-1.5">
                         <span className="h-2.5 w-2.5 rounded-sm bg-[#52d8b3]" /> Checkout Visits
@@ -657,12 +690,17 @@ export default function OfferAnalyticsDashboard({ activeTab = 'overview' }) {
                   {trend.length > 0 ? (
                     <div className="mt-4 overflow-x-auto pb-2 pt-28">
                       <div className="flex h-56 min-w-[420px] items-end gap-2 px-1">
-                        {trend.map((day) => {
+                        {trend.map((day, index) => {
                           const viewsPct = Math.max(4, Math.round((Number(day.page_views || 0) / maxTrendViews) * 100));
                           const checkoutPct = day.checkout_visits > 0
                             ? Math.max(4, Math.round((Number(day.checkout_visits || 0) / maxTrendViews) * 100))
                             : 0;
                           const active = hoveredDay?.date === day.date;
+                          const tooltipAlign = trend.length > 1 && index === 0
+                            ? 'left-0'
+                            : trend.length > 1 && index === trend.length - 1
+                              ? 'right-0'
+                              : 'left-1/2 -translate-x-1/2';
 
                           return (
                             <button
@@ -675,14 +713,14 @@ export default function OfferAnalyticsDashboard({ activeTab = 'overview' }) {
                                 }`}
                             >
                               {active && (
-                                <div className="pointer-events-none absolute bottom-[calc(100%+10px)] left-1/2 z-20 w-max -translate-x-1/2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-left text-[11px] shadow-xl shadow-slate-900/10">
+                                <div className={`pointer-events-none absolute bottom-[calc(100%+10px)] z-20 w-max rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-left text-[11px] shadow-xl shadow-slate-900/10 ${tooltipAlign}`}>
                                   <div className="mb-1.5 whitespace-nowrap border-b border-slate-100 pb-1 text-[11px] font-bold text-[#132c39]">
                                     {fmtFullDate(day.date)}
                                   </div>
                                   <div className="space-y-1.5 tabular-nums">
                                     <div className="flex items-center justify-between gap-5 whitespace-nowrap">
                                       <span className="inline-flex items-center gap-1.5 text-slate-600">
-                                        <span className="h-2 w-2 shrink-0 rounded-full bg-[#132c39]" />
+                                        <span className="h-2 w-2 shrink-0 rounded-full bg-[#006e60]" />
                                         Page Views
                                       </span>
                                       <span className="font-bold text-[#132c39]">
@@ -705,7 +743,7 @@ export default function OfferAnalyticsDashboard({ activeTab = 'overview' }) {
                               )}
                               <div className="flex w-full flex-1 items-end justify-center gap-1">
                                 <div
-                                  className="w-full max-w-[20px] rounded-t-md bg-[#132c39] transition-all group-hover:bg-[#0c202a]"
+                                  className="w-full max-w-[20px] rounded-t-md bg-[#006e60] transition-all group-hover:bg-[#00574c]"
                                   style={{ height: `${viewsPct}%` }}
                                 />
                                 <div
@@ -792,7 +830,7 @@ export default function OfferAnalyticsDashboard({ activeTab = 'overview' }) {
                               <td className="px-5 py-3">
                                 <div className="font-semibold text-[#132c39]">{src.source_medium}</div>
                                 <div className="mt-1.5 h-1.5 w-full max-w-[160px] overflow-hidden rounded-full bg-[#e6eef0]">
-                                  <div className="h-full rounded-full bg-[#132c39]" style={{ width: `${Math.max(3, pct)}%` }} />
+                                  <div className="h-full rounded-full bg-[#006e60]" style={{ width: `${Math.max(3, pct)}%` }} />
                                 </div>
                               </td>
                               <td className="px-4 py-3">
@@ -835,11 +873,11 @@ export default function OfferAnalyticsDashboard({ activeTab = 'overview' }) {
                               key={pg.page_path}
                               className={`transition ${isCheckout ? 'bg-[#f1faf8] hover:bg-[#e3f6ef]' : 'hover:bg-slate-50/80'}`}
                             >
-                              <td className="px-5 py-3 font-mono text-xs font-semibold text-[#132c39]">
+                              <td className={`px-5 py-3 text-sm font-medium ${isCheckout ? 'text-[#006e60]' : 'text-[#526974]'}`}>
                                 <span className="inline-flex items-center gap-2">
                                   {pg.page_path}
                                   {isCheckout && (
-                                    <span className="rounded-full bg-[#132c39] px-2 py-0.5 font-sans text-[10px] font-bold uppercase tracking-wide text-[#52d8b3]">
+                                    <span className="rounded-full bg-[#e3f6ef] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#006e60] ring-1 ring-[#bce5d8]">
                                       Checkout
                                     </span>
                                   )}
@@ -934,7 +972,7 @@ export default function OfferAnalyticsDashboard({ activeTab = 'overview' }) {
                   </div>
                   <div className="flex items-center gap-4 text-xs font-medium text-[#526974]">
                     <span className="inline-flex items-center gap-1.5">
-                      <span className="h-2.5 w-2.5 rounded-sm bg-[#132c39]" /> Offer Page Views
+                      <span className="h-2.5 w-2.5 rounded-sm bg-[#006e60]" /> Offer Page Views
                     </span>
                     <span className="inline-flex items-center gap-1.5">
                       <span className="h-2.5 w-2.5 rounded-sm bg-[#52d8b3]" /> Opened /checkout (not paid)
@@ -960,12 +998,17 @@ export default function OfferAnalyticsDashboard({ activeTab = 'overview' }) {
                 {trend.length > 0 ? (
                   <div className="mt-4 overflow-x-auto pb-2 pt-28">
                     <div className="flex h-60 min-w-[460px] items-end gap-2 px-1">
-                      {trend.map((day) => {
+                      {trend.map((day, index) => {
                         const viewsPct = Math.max(4, Math.round((Number(day.page_views || 0) / maxTrendViews) * 100));
                         const checkoutPct = day.checkout_visits > 0
                           ? Math.max(4, Math.round((Number(day.checkout_visits || 0) / maxTrendViews) * 100))
                           : 0;
                         const active = hoveredDay?.date === day.date;
+                        const tooltipAlign = trend.length > 1 && index === 0
+                          ? 'left-0'
+                          : trend.length > 1 && index === trend.length - 1
+                            ? 'right-0'
+                            : 'left-1/2 -translate-x-1/2';
                         return (
                           <button
                             key={day.date}
@@ -977,14 +1020,14 @@ export default function OfferAnalyticsDashboard({ activeTab = 'overview' }) {
                               }`}
                           >
                             {active && (
-                              <div className="pointer-events-none absolute bottom-[calc(100%+10px)] left-1/2 z-20 w-max -translate-x-1/2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-left text-[11px] shadow-xl shadow-slate-900/10">
+                              <div className={`pointer-events-none absolute bottom-[calc(100%+10px)] z-20 w-max rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-left text-[11px] shadow-xl shadow-slate-900/10 ${tooltipAlign}`}>
                                 <div className="mb-1.5 whitespace-nowrap border-b border-slate-100 pb-1 text-[11px] font-bold text-[#132c39]">
                                   {fmtFullDate(day.date)}
                                 </div>
                                 <div className="space-y-1.5 tabular-nums">
                                   <div className="flex items-center justify-between gap-5 whitespace-nowrap">
                                     <span className="inline-flex items-center gap-1.5 text-slate-600">
-                                      <span className="h-2 w-2 shrink-0 rounded-full bg-[#132c39]" />
+                                      <span className="h-2 w-2 shrink-0 rounded-full bg-[#006e60]" />
                                       Page Views
                                     </span>
                                     <span className="font-bold text-[#132c39]">
@@ -1006,7 +1049,7 @@ export default function OfferAnalyticsDashboard({ activeTab = 'overview' }) {
                               </div>
                             )}
                             <div className="flex w-full flex-1 items-end justify-center gap-1">
-                              <div className="w-full max-w-[22px] rounded-t-md bg-[#132c39] transition-all group-hover:bg-[#0c202a]" style={{ height: `${viewsPct}%` }} />
+                              <div className="w-full max-w-[22px] rounded-t-md bg-[#006e60] transition-all group-hover:bg-[#00574c]" style={{ height: `${viewsPct}%` }} />
                               <div className="w-full max-w-[22px] rounded-t-md bg-[#52d8b3] transition-all group-hover:bg-[#2bb893]" style={{ height: `${checkoutPct}%` }} />
                             </div>
                             <span className="whitespace-nowrap text-[10px] font-medium text-slate-500">
@@ -1108,7 +1151,10 @@ export default function OfferAnalyticsDashboard({ activeTab = 'overview' }) {
                     <input
                       type="search"
                       value={sourceSearch}
-                      onChange={(e) => setSourceSearch(e.target.value)}
+                      onChange={(e) => {
+                        setSourceSearch(e.target.value);
+                        setSourcesPage(1);
+                      }}
                       placeholder="Filter source or channel…"
                       className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs text-[#132c39] outline-none focus:border-[#006e60] focus:ring-2 focus:ring-[#bce5d8] sm:w-56"
                     />
@@ -1125,30 +1171,38 @@ export default function OfferAnalyticsDashboard({ activeTab = 'overview' }) {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
-                        {filteredSources.map((src) => {
-                          const pct = Math.round((Number(src.sessions || 0) / totalSourceSessions) * 100);
-                          const chip = CHANNEL_STYLES[src.channel] || 'bg-slate-100 text-slate-600 ring-slate-200';
-                          return (
-                            <tr key={`${src.source_medium}-${src.channel}`} className="transition hover:bg-[#f1faf8]">
-                              <td className="px-5 py-3">
-                                <div className="font-semibold text-[#132c39]">{src.source_medium}</div>
-                                <div className="mt-1.5 h-1.5 w-full max-w-[180px] overflow-hidden rounded-full bg-[#e6eef0]">
-                                  <div className="h-full rounded-full bg-[#132c39]" style={{ width: `${Math.max(3, pct)}%` }} />
-                                </div>
-                              </td>
-                              <td className="px-4 py-3">
-                                <span className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ${chip}`}>
-                                  {src.channel}
-                                </span>
-                              </td>
-                              <td className="px-4 py-3 text-right font-semibold text-[#132c39]">
-                                {fmtNum(src.sessions)} <span className="text-[11px] font-normal text-slate-400">({pct}%)</span>
-                              </td>
-                              <td className="px-4 py-3 text-right text-slate-700">{fmtNum(src.users)}</td>
-                              <td className="px-5 py-3 text-right text-slate-700">{fmtNum(src.page_views)}</td>
-                            </tr>
+                        {(() => {
+                          const totalSourcePages = Math.max(1, Math.ceil(filteredSources.length / ANALYTICS_PAGE_SIZE));
+                          const safeSourcePage = Math.min(sourcesPage, totalSourcePages);
+                          const pagedSources = filteredSources.slice(
+                            (safeSourcePage - 1) * ANALYTICS_PAGE_SIZE,
+                            safeSourcePage * ANALYTICS_PAGE_SIZE,
                           );
-                        })}
+                          return pagedSources.map((src) => {
+                            const pct = Math.round((Number(src.sessions || 0) / totalSourceSessions) * 100);
+                            const chip = CHANNEL_STYLES[src.channel] || 'bg-slate-100 text-slate-600 ring-slate-200';
+                            return (
+                              <tr key={`${src.source_medium}-${src.channel}`} className="transition hover:bg-[#f1faf8]">
+                                <td className="px-5 py-3">
+                                  <div className="font-semibold text-[#132c39]">{src.source_medium}</div>
+                                  <div className="mt-1.5 h-1.5 w-full max-w-[180px] overflow-hidden rounded-full bg-[#e6eef0]">
+                                    <div className="h-full rounded-full bg-[#006e60]" style={{ width: `${Math.max(3, pct)}%` }} />
+                                  </div>
+                                </td>
+                                <td className="px-4 py-3">
+                                  <span className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ${chip}`}>
+                                    {src.channel}
+                                  </span>
+                                </td>
+                                <td className="px-4 py-3 text-right font-semibold text-[#132c39]">
+                                  {fmtNum(src.sessions)} <span className="text-[11px] font-normal text-slate-400">({pct}%)</span>
+                                </td>
+                                <td className="px-4 py-3 text-right text-slate-700">{fmtNum(src.users)}</td>
+                                <td className="px-5 py-3 text-right text-slate-700">{fmtNum(src.page_views)}</td>
+                              </tr>
+                            );
+                          });
+                        })()}
                         {filteredSources.length === 0 && (
                           <tr>
                             <td colSpan={5} className="px-5 py-8 text-center text-slate-400">
@@ -1159,6 +1213,41 @@ export default function OfferAnalyticsDashboard({ activeTab = 'overview' }) {
                       </tbody>
                     </table>
                   </div>
+                  {filteredSources.length > ANALYTICS_PAGE_SIZE && (() => {
+                    const totalSourcePages = Math.ceil(filteredSources.length / ANALYTICS_PAGE_SIZE);
+                    const safeSourcePage = Math.min(sourcesPage, totalSourcePages);
+                    const start = (safeSourcePage - 1) * ANALYTICS_PAGE_SIZE + 1;
+                    const end = Math.min(safeSourcePage * ANALYTICS_PAGE_SIZE, filteredSources.length);
+                    return (
+                      <div className="flex items-center justify-between border-t border-slate-200/80 bg-[#fafcfd] px-5 py-3 text-xs text-[#526974]">
+                        <span>
+                          Showing <strong className="font-semibold text-[#132c39]">{start}–{end}</strong> of{' '}
+                          <strong className="font-semibold text-[#132c39]">{filteredSources.length}</strong>
+                        </span>
+                        <div className="flex items-center gap-2">
+                          <button
+                            className="rounded-md border border-[#b8c8ce] bg-white px-2.5 py-1 font-semibold text-[#132c39] transition hover:bg-[#eff6f6] disabled:cursor-not-allowed disabled:opacity-45"
+                            disabled={safeSourcePage <= 1}
+                            onClick={() => setSourcesPage((p) => Math.max(1, p - 1))}
+                            type="button"
+                          >
+                            Prev
+                          </button>
+                          <span className="font-semibold text-[#132c39] tabular-nums">
+                            {safeSourcePage} / {totalSourcePages}
+                          </span>
+                          <button
+                            className="rounded-md border border-[#b8c8ce] bg-white px-2.5 py-1 font-semibold text-[#132c39] transition hover:bg-[#eff6f6] disabled:cursor-not-allowed disabled:opacity-45"
+                            disabled={safeSourcePage >= totalSourcePages}
+                            onClick={() => setSourcesPage((p) => Math.min(totalSourcePages, p + 1))}
+                            type="button"
+                          >
+                            Next
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </section>
 
                 <section className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)] lg:col-span-5">
@@ -1176,31 +1265,74 @@ export default function OfferAnalyticsDashboard({ activeTab = 'overview' }) {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
-                        {nextPages.map((pg) => {
-                          const isCheckout = pg.page_path.toLowerCase().includes('checkout');
-                          return (
-                            <tr
-                              key={pg.page_path}
-                              className={`transition ${isCheckout ? 'bg-[#f1faf8] hover:bg-[#e3f6ef]' : 'hover:bg-slate-50/80'}`}
-                            >
-                              <td className="px-5 py-3 font-mono text-xs font-semibold text-[#132c39]">
-                                <span className="inline-flex items-center gap-2">
-                                  {pg.page_path}
-                                  {isCheckout && (
-                                    <span className="rounded-full bg-[#132c39] px-2 py-0.5 font-sans text-[10px] font-bold uppercase tracking-wide text-[#52d8b3]">
-                                      Checkout
-                                    </span>
-                                  )}
-                                </span>
-                              </td>
-                              <td className="px-4 py-3 text-right font-semibold text-[#132c39]">{fmtNum(pg.page_views)}</td>
-                              <td className="px-5 py-3 text-right text-slate-700">{fmtNum(pg.users)}</td>
-                            </tr>
+                        {(() => {
+                          const totalNextPages = Math.max(1, Math.ceil(nextPages.length / ANALYTICS_PAGE_SIZE));
+                          const safeNextPage = Math.min(pagesPage, totalNextPages);
+                          const pagedNextPages = nextPages.slice(
+                            (safeNextPage - 1) * ANALYTICS_PAGE_SIZE,
+                            safeNextPage * ANALYTICS_PAGE_SIZE,
                           );
-                        })}
+                          return pagedNextPages.map((pg) => {
+                            const isCheckout = pg.page_path.toLowerCase().includes('checkout');
+                            return (
+                              <tr
+                                key={pg.page_path}
+                                className={`transition ${isCheckout ? 'bg-[#f1faf8] hover:bg-[#e3f6ef]' : 'hover:bg-slate-50/80'}`}
+                              >
+                                <td className={`px-5 py-3 text-sm font-medium ${isCheckout ? 'text-[#006e60]' : 'text-[#526974]'}`}>
+                                  <span className="inline-flex items-center gap-2">
+                                    {pg.page_path}
+                                    {isCheckout && (
+                                      <span className="rounded-full bg-[#e3f6ef] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#006e60] ring-1 ring-[#bce5d8]">
+                                        Checkout
+                                      </span>
+                                    )}
+                                  </span>
+                                </td>
+                                <td className="px-4 py-3 text-right font-semibold text-[#132c39]">{fmtNum(pg.page_views)}</td>
+                                <td className="px-5 py-3 text-right text-slate-700">{fmtNum(pg.users)}</td>
+                              </tr>
+                            );
+                          });
+                        })()}
                       </tbody>
                     </table>
                   </div>
+                  {nextPages.length > ANALYTICS_PAGE_SIZE && (() => {
+                    const totalNextPages = Math.ceil(nextPages.length / ANALYTICS_PAGE_SIZE);
+                    const safeNextPage = Math.min(pagesPage, totalNextPages);
+                    const start = (safeNextPage - 1) * ANALYTICS_PAGE_SIZE + 1;
+                    const end = Math.min(safeNextPage * ANALYTICS_PAGE_SIZE, nextPages.length);
+                    return (
+                      <div className="flex items-center justify-between border-t border-slate-200/80 bg-[#fafcfd] px-5 py-3 text-xs text-[#526974]">
+                        <span>
+                          Showing <strong className="font-semibold text-[#132c39]">{start}–{end}</strong> of{' '}
+                          <strong className="font-semibold text-[#132c39]">{nextPages.length}</strong>
+                        </span>
+                        <div className="flex items-center gap-2">
+                          <button
+                            className="rounded-md border border-[#b8c8ce] bg-white px-2.5 py-1 font-semibold text-[#132c39] transition hover:bg-[#eff6f6] disabled:cursor-not-allowed disabled:opacity-45"
+                            disabled={safeNextPage <= 1}
+                            onClick={() => setPagesPage((p) => Math.max(1, p - 1))}
+                            type="button"
+                          >
+                            Prev
+                          </button>
+                          <span className="font-semibold text-[#132c39] tabular-nums">
+                            {safeNextPage} / {totalNextPages}
+                          </span>
+                          <button
+                            className="rounded-md border border-[#b8c8ce] bg-white px-2.5 py-1 font-semibold text-[#132c39] transition hover:bg-[#eff6f6] disabled:cursor-not-allowed disabled:opacity-45"
+                            disabled={safeNextPage >= totalNextPages}
+                            onClick={() => setPagesPage((p) => Math.min(totalNextPages, p + 1))}
+                            type="button"
+                          >
+                            Next
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </section>
               </div>
             </>

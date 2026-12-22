@@ -1,4 +1,4 @@
-import { fetchData } from '@/_helper/apiBase';
+import { fetchData, fetcherNodePortalStock } from '@/_helper/apiBase';
 
 // NiftyTrader service functions copied with Stockezee names/signatures.
 // Add a new endpoint in next.config.mjs first, then add its function here.
@@ -86,4 +86,8 @@ export function getPartnerPromoReport(options = {}) {
   const params = { promo_code: process.env.PARTNER_PROMO_CODE };
   if (options.refresh) params.refresh = '1';
   return fetchData('GET', process.env.PARTNER_PROMO_REPORT, params, { includeRaw: true });
+}
+
+export function getOfferAnalyticsData(params = {}) {
+  return fetcherNodePortalStock('GET', process.env.OFFER_ANALYTICS_DATA, params, { includeRaw: true });
 }
