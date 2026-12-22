@@ -74,6 +74,22 @@ function toYmd(dateObj) {
   return `${y}-${m}-${d}`;
 }
 
+function getPreviousDateRange(startDate, endDate) {
+  if (!startDate || !endDate) return null;
+  const [sy, sm, sd] = startDate.split('-').map(Number);
+  const [ey, em, ed] = endDate.split('-').map(Number);
+  const startMs = Date.UTC(sy, sm - 1, sd);
+  const endMs = Date.UTC(ey, em - 1, ed);
+  const spanDays = Math.max(1, Math.round((endMs - startMs) / 86_400_000) + 1);
+  const prevEnd = new Date(startMs - 86_400_000);
+  const prevStart = new Date(prevEnd.getTime() - (spanDays - 1) * 86_400_000);
+  return {
+    startDate: prevStart.toISOString().slice(0, 10),
+    endDate: prevEnd.toISOString().slice(0, 10),
+    spanDays,
+  };
+}
+
 function KpiCard({ label, value, sub, barColor, badge, delta, className = '' }) {
   return (
     <div className={`relative overflow-hidden rounded-2xl border border-slate-200/90 bg-white px-3.5 py-3 shadow-[0_1px_3px_rgba(15,23,42,0.04)] transition hover:border-slate-300 hover:shadow-[0_6px_20px_rgba(15,23,42,0.06)] sm:px-5 sm:py-4 ${className}`}>
@@ -145,6 +161,7 @@ export default function OfferAnalyticsDashboard({ activeTab = 'overview' }) {
   const [showMobileFilter, setShowMobileFilter] = useState(false);
 
   const [data, setData] = useState(null);
+  const [prevData, setPrevData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [hoveredDay, setHoveredDay] = useState(null);
@@ -184,6 +201,31 @@ export default function OfferAnalyticsDashboard({ activeTab = 'overview' }) {
         throw new Error(result?.message || 'Failed to load offer analytics');
       }
       setData(result.data);
+
+      // Fetch exact matching previous period for the Comparison tab
+      if (activeTab === 'daily-comparison' && result.data.start_date && result.data.end_date) {
+        const prevRange = getPreviousDateRange(result.data.start_date, result.data.end_date);
+        if (prevRange) {
+          try {
+            const prevParams = {
+              page_path: '/option-school-offer',
+              host: 'www.niftytrader.in',
+              startDate: prevRange.startDate,
+              endDate: prevRange.endDate,
+            };
+            if (refresh) prevParams.refresh = '1';
+            const prevRes = await getOfferAnalyticsData(prevParams);
+            setPrevData(prevRes?.status && prevRes?.data ? prevRes.data : null);
+          } catch {
+            setPrevData(null);
+          }
+        } else {
+          setPrevData(null);
+        }
+      } else {
+        setPrevData(null);
+      }
+
       const meta = result.data.cache_meta;
       const fetchedTs = meta?.fetched_at || Date.now();
       const expiresTs = meta?.expires_at || fetchedTs + 600_000;
@@ -196,7 +238,7 @@ export default function OfferAnalyticsDashboard({ activeTab = 'overview' }) {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [activeTab]);
 
   useEffect(() => {
     if (preset === 'custom') {
@@ -232,9 +274,41 @@ export default function OfferAnalyticsDashboard({ activeTab = 'overview' }) {
   };
 
   const summary = data?.summary || {};
+  const prevSummary = prevData?.summary || {};
+  const hasPrevComparison = Boolean(prevData?.start_date && prevData?.end_date);
+  const currentRangeLabel =
+    data?.start_date && data?.end_date
+      ? data.start_date === data.end_date
+        ? fmtShortDate(data.start_date)
+        : `${fmtShortDate(data.start_date)} – ${fmtShortDate(data.end_date)}`
+      : '';
+  const prevRangeLabel =
+    prevData?.start_date && prevData?.end_date
+      ? prevData.start_date === prevData.end_date
+        ? fmtShortDate(prevData.start_date)
+        : `${fmtShortDate(prevData.start_date)} – ${fmtShortDate(prevData.end_date)}`
+      : '';
+  const comparisonRows = useMemo(
+    () => [
+      { label: 'Page Views', curr: Number(summary.page_views || 0), prev: Number(prevSummary.page_views || 0) },
+      { label: 'Unique Visitors', curr: Number(summary.unique_users || 0), prev: Number(prevSummary.unique_users || 0) },
+      { label: 'Sessions', curr: Number(summary.sessions || 0), prev: Number(prevSummary.sessions || 0) },
+      { label: 'New Visitors', curr: Number(summary.new_users || 0), prev: Number(prevSummary.new_users || 0) },
+      { label: 'CTA Clicks', curr: Number(summary.cta_clicks || 0), prev: Number(prevSummary.cta_clicks || 0) },
+      { label: 'Checkout Opens (not paid)', curr: Number(summary.checkout_visits || 0), prev: Number(prevSummary.checkout_visits || 0) },
+      { label: 'Checkout Users', curr: Number(summary.checkout_users || 0), prev: Number(prevSummary.checkout_users || 0) },
+      { label: 'Form Starts', curr: Number(summary.form_starts || 0), prev: Number(prevSummary.form_starts || 0) },
+    ],
+    [summary, prevSummary],
+  );
   const trend = data?.daily_trend || [];
   const sources = data?.traffic_sources || [];
   const nextPages = data?.next_pages || [];
+  const pageActivity = data?.page_activity || [];
+  const maxEventCount = useMemo(
+    () => Math.max(1, ...pageActivity.map((ev) => Number(ev.event_count || 0))),
+    [pageActivity],
+  );
   const meta = TAB_META[activeTab] || TAB_META.overview;
 
   const maxTrendViews = useMemo(
@@ -901,48 +975,104 @@ export default function OfferAnalyticsDashboard({ activeTab = 'overview' }) {
             <>
               <div>
                 <p className="mb-2.5 text-xs font-semibold uppercase tracking-[0.12em] text-[#526974]">
-                  {preset === 'today'
-                    ? 'Today Totals (In Progress)'
-                    : preset === 'yesterday'
-                      ? 'Yesterday Totals (21 Dec)'
-                      : `Selected Range Totals (${data?.start_date ? fmtShortDate(data.start_date) : ''} – ${data?.end_date ? fmtShortDate(data.end_date) : ''})`}
+                  {hasPrevComparison
+                    ? `Comparing ${currentRangeLabel} vs Previous ${prevRangeLabel}`
+                    : `Selected Period (${currentRangeLabel})`}
                 </p>
                 <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5">
                   <KpiCard
                     label="Page Views"
                     value={fmtNum(summary.page_views)}
-                    sub={`${trend.length} active day${trend.length === 1 ? '' : 's'} in range`}
+                    sub={hasPrevComparison ? `Prev: ${fmtNum(prevSummary.page_views)}` : `${trend.length} active day${trend.length === 1 ? '' : 's'} in range`}
+                    delta={hasPrevComparison ? fmtDelta(summary.page_views, prevSummary.page_views) : null}
                     barColor="bg-gradient-to-r from-[#132c39] to-[#234d63]"
                   />
                   <KpiCard
                     label="Unique Users"
                     value={fmtNum(summary.unique_users)}
-                    sub={`${fmtNum(summary.new_users)} new visitors`}
+                    sub={hasPrevComparison ? `Prev: ${fmtNum(prevSummary.unique_users)}` : `${fmtNum(summary.new_users)} new visitors`}
+                    delta={hasPrevComparison ? fmtDelta(summary.unique_users, prevSummary.unique_users) : null}
                     barColor="bg-gradient-to-r from-[#006e60] to-[#0d9488]"
                   />
                   <KpiCard
                     label="Sessions"
                     value={fmtNum(summary.sessions)}
-                    sub="Total visits started"
+                    sub={hasPrevComparison ? `Prev: ${fmtNum(prevSummary.sessions)}` : 'Total visits started'}
+                    delta={hasPrevComparison ? fmtDelta(summary.sessions, prevSummary.sessions) : null}
                     barColor="bg-gradient-to-r from-[#1f4e5f] to-[#52d8b3]"
                   />
                   <KpiCard
                     label="CTA Clicks"
                     value={fmtNum(summary.cta_clicks)}
-                    sub={`${fmtNum(summary.cta_click_users)} unique users`}
-                    badge={`${summary.cta_rate_pct ?? 0}%`}
+                    sub={hasPrevComparison ? `Prev: ${fmtNum(prevSummary.cta_clicks)}` : `${fmtNum(summary.cta_click_users)} unique users`}
+                    delta={hasPrevComparison ? fmtDelta(summary.cta_clicks, prevSummary.cta_clicks) : null}
                     barColor="bg-gradient-to-r from-[#0f766e] to-[#52d8b3]"
                   />
                   <KpiCard
                     className="col-span-2 lg:col-span-1"
                     label="Checkout Opens"
                     value={fmtNum(summary.checkout_visits)}
-                    sub={`${fmtNum(summary.checkout_users)} users (not paid)`}
-                    badge={`${summary.checkout_from_visit_rate_pct ?? 0}%`}
+                    sub={hasPrevComparison ? `Prev: ${fmtNum(prevSummary.checkout_visits)}` : `${fmtNum(summary.checkout_users)} users (not paid)`}
+                    delta={hasPrevComparison ? fmtDelta(summary.checkout_visits, prevSummary.checkout_visits) : null}
                     barColor="bg-gradient-to-r from-[#132c39] to-[#52d8b3]"
                   />
                 </div>
               </div>
+
+              {hasPrevComparison && (
+                <section className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 px-5 py-3.5">
+                    <div>
+                      <h2 className="text-base font-bold text-[#132c39]">Period Comparison Summary</h2>
+                      <p className="text-xs text-slate-500">
+                        Exact side-by-side comparison of <strong className="text-[#132c39]">{currentRangeLabel}</strong> vs previous <strong className="text-[#132c39]">{prevRangeLabel}</strong>
+                      </p>
+                    </div>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-sm tabular-nums">
+                      <thead className="border-b border-slate-100 bg-slate-50/80 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                        <tr>
+                          <th className="px-5 py-3">Metric</th>
+                          <th className="px-4 py-3 text-right">Current ({currentRangeLabel})</th>
+                          <th className="px-4 py-3 text-right">Previous ({prevRangeLabel})</th>
+                          <th className="px-4 py-3 text-right">Diff</th>
+                          <th className="px-5 py-3 text-right">Change %</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {comparisonRows.map((row) => {
+                          const diff = row.curr - row.prev;
+                          const delta = fmtDelta(row.curr, row.prev);
+                          return (
+                            <tr key={row.label} className="transition hover:bg-[#f1faf8]">
+                              <td className="px-5 py-2.5 font-semibold text-[#132c39]">{row.label}</td>
+                              <td className="px-4 py-2.5 text-right font-bold text-[#132c39]">{fmtNum(row.curr)}</td>
+                              <td className="px-4 py-2.5 text-right text-slate-600">{fmtNum(row.prev)}</td>
+                              <td className={`px-4 py-2.5 text-right font-semibold ${diff > 0 ? 'text-emerald-700' : diff < 0 ? 'text-rose-600' : 'text-slate-500'}`}>
+                                {diff > 0 ? `+${fmtNum(diff)}` : fmtNum(diff)}
+                              </td>
+                              <td className="px-5 py-2.5 text-right">
+                                <span
+                                  className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-bold ring-1 ${
+                                    delta.pos === true
+                                      ? 'bg-emerald-50 text-emerald-700 ring-emerald-200'
+                                      : delta.pos === false
+                                        ? 'bg-rose-50 text-rose-700 ring-rose-200'
+                                        : 'bg-slate-100 text-slate-600 ring-slate-200'
+                                  }`}
+                                >
+                                  {delta.text}
+                                </span>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
+              )}
 
               {dailyComparison.hasPair && (
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#bce5d8] bg-[#f1faf8] px-4 py-2.5 text-xs text-[#132c39]">
@@ -964,7 +1094,8 @@ export default function OfferAnalyticsDashboard({ activeTab = 'overview' }) {
                 </div>
               )}
 
-              <section className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+              <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+                <section className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)] lg:col-span-7">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <h2 className="text-base font-bold text-[#132c39]">Day-by-Day Bar Chart</h2>
@@ -1065,7 +1196,52 @@ export default function OfferAnalyticsDashboard({ activeTab = 'overview' }) {
                     No daily records found for this date range.
                   </div>
                 )}
-              </section>
+                </section>
+
+                <section className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)] lg:col-span-5">
+                  <div className="border-b border-slate-200/80 px-5 py-4">
+                    <h2 className="text-base font-bold text-[#132c39]">Page Activity</h2>
+                    <p className="text-xs text-slate-500">Event counts include repeat actions by the same user</p>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-sm tabular-nums">
+                      <thead className="border-b border-slate-100 bg-slate-50/80 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                        <tr>
+                          <th className="w-10 px-4 py-3">#</th>
+                          <th className="px-3 py-3">Event Name</th>
+                          <th className="px-3 py-3 text-right">Users</th>
+                          <th className="px-4 py-3 text-right">Count</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {pageActivity.map((ev, idx) => {
+                          const pct = Math.max(3, Math.round((Number(ev.event_count || 0) / maxEventCount) * 100));
+                          return (
+                            <tr key={ev.event_name} className="transition hover:bg-[#f1faf8]">
+                              <td className="px-4 py-2.5 text-xs font-medium text-slate-400">{idx + 1}.</td>
+                              <td className="px-3 py-2.5">
+                                <div className="font-mono text-xs font-semibold text-[#132c39]">{ev.event_name}</div>
+                                <div className="mt-1 h-1.5 w-full max-w-[140px] overflow-hidden rounded-full bg-[#e6eef0]">
+                                  <div className="h-full rounded-full bg-[#006e60]" style={{ width: `${pct}%` }} />
+                                </div>
+                              </td>
+                              <td className="px-3 py-2.5 text-right text-xs text-slate-700">{fmtNum(ev.active_users)}</td>
+                              <td className="px-4 py-2.5 text-right text-xs font-semibold text-[#132c39]">{fmtNum(ev.event_count)}</td>
+                            </tr>
+                          );
+                        })}
+                        {pageActivity.length === 0 && (
+                          <tr>
+                            <td colSpan={4} className="px-5 py-10 text-center text-xs text-slate-400">
+                              No page activity events found for this range.
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
+              </div>
 
               <section className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
                 <div className="border-b border-slate-200/80 px-5 py-4">

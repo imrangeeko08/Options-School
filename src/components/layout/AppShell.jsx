@@ -77,7 +77,7 @@ export default function AppShell({ children }) {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   return (
-    <div className="flex min-h-screen flex-col overflow-x-hidden bg-[#f5f7f9]">
+    <div className="flex min-h-screen flex-col overflow-x-clip bg-[#f5f7f9]">
       <header className="sticky top-0 z-30 border-b border-[#0c202a] bg-[#132c39] px-4 text-white sm:px-8">
         <div className="flex h-16 w-full items-center justify-between gap-3">
           <div className="flex items-center gap-3">
