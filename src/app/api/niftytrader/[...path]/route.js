@@ -90,8 +90,16 @@ async function handler(request, context) {
     }
     const reqSearchParams = new URL(request.url).searchParams;
     const forceRefresh = reqSearchParams.get('refresh') === '1';
+    const requestedPromo = reqSearchParams.get('promo_code')?.trim();
+    const allowedPromoCodes = String(process.env.PARTNER_PROMO_CODES || process.env.PARTNER_PROMO_CODE || 'OPTIONSCHOOL20')
+      .split(',')
+      .map((code) => code.trim())
+      .filter(Boolean);
+    const activePromoCode = requestedPromo && allowedPromoCodes.includes(requestedPromo)
+      ? requestedPromo
+      : process.env.PARTNER_PROMO_CODE;
     const query = isPartnerReport
-      ? new URLSearchParams({ promo_code: process.env.PARTNER_PROMO_CODE })
+      ? new URLSearchParams({ promo_code: activePromoCode })
       : reqSearchParams;
     const apiPath = buildApiPath(path, query);
     const body = request.method === 'GET' ? undefined : await request.json().catch(() => ({}));

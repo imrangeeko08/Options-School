@@ -83,7 +83,7 @@ export async function getMcxOptionData(params) {
 }
 
 export function getPartnerPromoReport(options = {}) {
-  const params = { promo_code: process.env.PARTNER_PROMO_CODE };
+  const params = { promo_code: options.promoCode || process.env.PARTNER_PROMO_CODE };
   if (options.refresh) params.refresh = '1';
   return fetchData('GET', process.env.PARTNER_PROMO_REPORT, params, { includeRaw: true });
 }

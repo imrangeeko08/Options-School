@@ -18,6 +18,7 @@ const nextConfig = {
     PARTNER_PROMO_REPORT: 'Other/partner-promo-report',
     OFFER_ANALYTICS_DATA: 'admin/api/niftytrader-analytics/offer-analytics',
     PARTNER_PROMO_CODE: process.env.PARTNER_PROMO_CODE || 'OPTIONSCHOOL20',
+    PARTNER_PROMO_CODES: process.env.PARTNER_PROMO_CODES || 'OPTIONSCHOOL20,OPTIONSCHOOL25',
   },
 };
 

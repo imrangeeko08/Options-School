@@ -21,14 +21,19 @@ function getMetrics(records) {
   };
 }
 
-function downloadCsv(records) {
+const PROMO_TABS = String(process.env.PARTNER_PROMO_CODES || 'OPTIONSCHOOL20,OPTIONSCHOOL25')
+  .split(',')
+  .map((code) => code.trim())
+  .filter(Boolean);
+
+function downloadCsv(records, promoCode = 'options-school') {
   const fields = ['sr_no', 'user_id', 'user_name', 'email', 'mobile', 'product_name', 'plan_name', 'plan_type', 'promo_code', 'original_plan_price', 'discount_amount', 'paid_amount', 'payment_date', 'plan_start_date', 'plan_expiry_date', 'validity_in_months', 'validity_in_days', 'remaining_days', 'membership_status', 'order_id', 'payment_id'];
   const escape = (value) => `"${String(value ?? '').replaceAll('"', '""')}"`;
   const csv = [fields.join(','), ...records.map((record) => fields.map((field) => escape(record[field])).join(','))].join('\n');
   const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
   const anchor = document.createElement('a');
   anchor.href = url;
-  anchor.download = 'options-school-promo-report.csv';
+  anchor.download = `${promoCode.toLowerCase()}-promo-report.csv`;
   anchor.click();
   URL.revokeObjectURL(url);
 }
@@ -56,6 +61,7 @@ function MetricCardSkeleton() {
 }
 
 export default function DashboardContent() {
+  const [promoCode, setPromoCode] = useState(PROMO_TABS[0] || process.env.PARTNER_PROMO_CODE || 'OPTIONSCHOOL20');
   const [report, setReport] = useState({ source: '', raw: null, version: 0 });
   const [requestState, setRequestState] = useState({ type: 'loading', message: 'Loading payments…' });
   const [isLoading, setIsLoading] = useState(true);
@@ -65,7 +71,6 @@ export default function DashboardContent() {
   const requestIdRef = useRef(0);
   const records = paymentRows(report.raw) ?? [];
   const metrics = getMetrics(records);
-  const promoCode = process.env.PARTNER_PROMO_CODE || '';
 
   const formatUpdatedTime = (ts = Date.now()) =>
     new Intl.DateTimeFormat('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }).format(new Date(ts));
@@ -76,10 +81,10 @@ export default function DashboardContent() {
     return `${m}:${s}`;
   };
 
-  const fetchReport = useCallback(async (forceRefresh = false) => {
+  const fetchReport = useCallback(async (forceRefresh = false, targetPromo = promoCode) => {
     const requestId = ++requestIdRef.current;
     try {
-      const result = await getPartnerPromoReport({ refresh: forceRefresh });
+      const result = await getPartnerPromoReport({ refresh: forceRefresh, promoCode: targetPromo });
       if (requestId !== requestIdRef.current) return;
       const rows = paymentRows(result?.raw);
       if (!rows) {
@@ -104,11 +109,11 @@ export default function DashboardContent() {
     } finally {
       if (requestId === requestIdRef.current) setIsLoading(false);
     }
-  }, []);
+  }, [promoCode]);
 
   useEffect(() => {
     const requestId = ++requestIdRef.current;
-    getPartnerPromoReport()
+    getPartnerPromoReport({ promoCode })
       .then((result) => {
         if (requestId !== requestIdRef.current) return;
         const rows = paymentRows(result?.raw);
@@ -138,25 +143,33 @@ export default function DashboardContent() {
     return () => {
       requestIdRef.current += 1;
     };
-  }, []);
+  }, [promoCode]);
 
   useEffect(() => {
     const timer = setInterval(() => {
       setSecondsLeft((prev) => {
         if (prev <= 1) {
-          fetchReport(true);
+          fetchReport(true, promoCode);
           return 120;
         }
         return prev - 1;
       });
     }, 1000);
     return () => clearInterval(timer);
-  }, [fetchReport]);
+  }, [fetchReport, promoCode]);
+
+  function handleSelectPromo(nextCode) {
+    if (nextCode === promoCode) return;
+    setPromoCode(nextCode);
+    setCopied(false);
+    setIsLoading(true);
+    setRequestState({ type: 'loading', message: `Loading ${nextCode} payments…` });
+  }
 
   function handleRefresh() {
     setIsLoading(true);
     setRequestState({ type: 'loading', message: 'Refreshing payments…' });
-    fetchReport(true);
+    fetchReport(true, promoCode);
   }
 
   function handleCopyPromo() {
@@ -168,7 +181,7 @@ export default function DashboardContent() {
 
   return (
     <div className="space-y-6 pb-8">
-      <section className="flex flex-col gap-3.5 rounded-2xl border border-slate-200/80 bg-white px-4 py-4 shadow-[0_1px_3px_rgba(15,23,42,0.03)] sm:gap-4 sm:px-6 sm:py-5 lg:flex-row lg:items-center lg:justify-between">
+      <section className="flex flex-col gap-3.5 rounded-2xl border border-slate-200/80 bg-white px-4 py-4 shadow-[0_1px_3px_rgba(15,23,42,0.03)] sm:gap-4 sm:px-6 sm:py-5 xl:flex-row xl:items-center xl:justify-between">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
             <h1 className="text-lg font-bold tracking-tight text-slate-900 sm:text-2xl">
@@ -187,16 +200,35 @@ export default function DashboardContent() {
           </p>
         </div>
 
-        <div className="flex w-full items-center gap-2 sm:w-auto sm:gap-2.5 lg:shrink-0">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 xl:shrink-0">
+          <div aria-label="Promo code tabs" className="inline-flex items-center rounded-lg border border-[#d9e2e6] bg-[#f3f6f7] p-1" role="tablist">
+            {PROMO_TABS.map((code) => {
+              const active = promoCode === code;
+              return (
+                <button
+                  key={code}
+                  aria-selected={active}
+                  className={`whitespace-nowrap rounded-md px-2.5 py-1.5 font-mono text-xs font-bold transition sm:px-3 ${
+                    active ? 'bg-[#006e60] text-white shadow-sm' : 'text-[#526974] hover:text-[#132c39]'
+                  }`}
+                  onClick={() => handleSelectPromo(code)}
+                  role="tab"
+                  type="button"
+                >
+                  {code}
+                </button>
+              );
+            })}
+          </div>
+
           <button
-            className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-xl border border-[#bce5d8] bg-[#f1faf8] px-3 text-xs font-semibold text-[#006e60] transition hover:bg-[#e3f6ef] sm:flex-initial sm:px-3.5"
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-[#bce5d8] bg-[#f1faf8] px-3 text-xs font-semibold text-[#006e60] transition hover:bg-[#e3f6ef]"
             onClick={handleCopyPromo}
-            title="Click to copy promo code"
+            title="Click to copy selected promo code"
             type="button"
           >
-            <span className="text-[10px] uppercase tracking-wider text-[#526974]">Promo</span>
-            <span className="truncate font-mono text-xs font-bold text-[#132c39] sm:text-sm">{promoCode}</span>
             <FontAwesomeIcon className="h-3.5 w-3.5 shrink-0 text-[#006e60]" icon={copied ? faCheck : faCopy} />
+            <span>{copied ? 'Copied' : 'Copy'}</span>
           </button>
 
           <button
@@ -286,7 +318,7 @@ export default function DashboardContent() {
         report={report}
         records={records}
         busy={isLoading}
-        onDownload={() => downloadCsv(records)}
+        onDownload={() => downloadCsv(records, promoCode)}
       />
     </div>
   );
