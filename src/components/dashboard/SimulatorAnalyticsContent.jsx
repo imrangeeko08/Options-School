@@ -88,6 +88,15 @@ function formatDateTime(value) {
   }).format(d);
 }
 
+function formatPlanDuration(item) {
+  const val = Number(item?.duration_value);
+  const rawType = String(item?.duration_type || '').trim();
+  if (!val || !rawType) return null;
+  const base = rawType.toLowerCase().replace(/s$/, '');
+  const unit = `${base.charAt(0).toUpperCase()}${base.slice(1)}${val === 1 ? '' : 's'}`;
+  return `${val} ${unit}`;
+}
+
 function statusBadgeClass(value) {
   const normalized = String(value || '').toLowerCase();
   if (['paid', 'success', 'captured', 'completed', 'active', 'activated'].includes(normalized)) {
@@ -186,9 +195,16 @@ export default function SimulatorAnalyticsContent() {
         id: 'plan',
         label: 'Plan',
         defaultVisible: true,
-        tdClass: 'font-medium text-[#132c39]',
         skeleton: () => <div className="h-4 w-16 rounded bg-[#dfe8ec]" />,
-        render: (item) => item.plan_name || '—',
+        render: (item) => {
+          const duration = formatPlanDuration(item);
+          return (
+            <>
+              <p className="font-medium text-[#132c39]">{item.plan_name || '—'}</p>
+              {duration && <p className="mt-0.5 text-xs text-[#526974]">{duration}</p>}
+            </>
+          );
+        },
       },
       {
         id: 'amount',
