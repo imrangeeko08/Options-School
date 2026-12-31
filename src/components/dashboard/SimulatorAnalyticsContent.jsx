@@ -230,7 +230,7 @@ export default function SimulatorAnalyticsContent() {
         id: 'payment_status',
         label: 'Payment Status',
         defaultVisible: true,
-        skeleton: () => <div className="h-6 w-16 rounded-full bg-[#fff4d9]" />,
+        skeleton: () => <div className="h-6 w-16 rounded-full bg-[#eff4f6]" />,
         render: (item) => (
           <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-bold capitalize ${statusBadgeClass(item.payment_status)}`}>
             {item.payment_status || 'pending'}
@@ -241,7 +241,7 @@ export default function SimulatorAnalyticsContent() {
         id: 'activation_status',
         label: 'Activation',
         defaultVisible: true,
-        skeleton: () => <div className="h-6 w-18 rounded-full bg-[#fff4d9]" />,
+        skeleton: () => <div className="h-6 w-18 rounded-full bg-[#eff4f6]" />,
         render: (item) => (
           <>
             <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-bold capitalize ${statusBadgeClass(item.activation_status)}`}>
@@ -943,7 +943,7 @@ export default function SimulatorAnalyticsContent() {
                       </td>
                       <td className="px-4 py-4"><div className="h-4 w-36 rounded bg-[#dfe8ec]" /></td>
                       <td className="px-4 py-4"><div className="h-4 w-24 rounded bg-[#eff4f6]" /></td>
-                      <td className="px-4 py-4"><div className="h-6 w-24 rounded-full bg-[#e3f6ef]" /></td>
+                      <td className="px-4 py-4"><div className="h-6 w-24 rounded-full bg-[#eff4f6]" /></td>
                       <td className="px-6 py-4"><div className="h-4 w-32 rounded bg-[#eff4f6]" /></td>
                     </tr>
                   ))}
