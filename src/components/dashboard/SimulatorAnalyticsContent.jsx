@@ -145,12 +145,19 @@ export default function SimulatorAnalyticsContent() {
         defaultVisible: true,
         thClass: 'pl-6',
         tdClass: 'pl-6 font-mono text-xs font-semibold text-[#132c39]',
+        skeleton: () => <div className="h-4 w-10 rounded bg-[#eff4f6]" />,
         render: (item) => `#${item.payment_id}`,
       },
       {
         id: 'user',
         label: 'User',
         defaultVisible: true,
+        skeleton: () => (
+          <>
+            <div className="h-4 w-28 rounded bg-[#dfe8ec]" />
+            <div className="mt-1.5 h-3 w-16 rounded bg-[#eff4f6]" />
+          </>
+        ),
         render: (item) => (
           <>
             <p className="font-semibold text-[#132c39]">{item.name || 'Unnamed user'}</p>
@@ -162,6 +169,12 @@ export default function SimulatorAnalyticsContent() {
         id: 'contact',
         label: 'Contact',
         defaultVisible: true,
+        skeleton: () => (
+          <>
+            <div className="h-4 w-36 rounded bg-[#dfe8ec]" />
+            <div className="mt-1.5 h-3 w-24 rounded bg-[#eff4f6]" />
+          </>
+        ),
         render: (item) => (
           <>
             <p className="text-[#132c39]">{item.email || '—'}</p>
@@ -174,12 +187,14 @@ export default function SimulatorAnalyticsContent() {
         label: 'Plan',
         defaultVisible: true,
         tdClass: 'font-medium text-[#132c39]',
+        skeleton: () => <div className="h-4 w-16 rounded bg-[#dfe8ec]" />,
         render: (item) => item.plan_name || '—',
       },
       {
         id: 'amount',
         label: 'Paid Amount',
         defaultVisible: true,
+        skeleton: () => <div className="h-4 w-20 rounded bg-[#dfe8ec]" />,
         render: (item) => (
           <>
             <p className="font-semibold text-[#132c39]">{formatMoney(item.payable_amount)}</p>
@@ -194,12 +209,14 @@ export default function SimulatorAnalyticsContent() {
         label: 'Discount',
         defaultVisible: true,
         tdClass: 'text-[#526974]',
+        skeleton: () => <div className="h-4 w-12 rounded bg-[#eff4f6]" />,
         render: (item) => formatMoney(item.discount_amount || 0),
       },
       {
         id: 'created_at',
         label: 'Created & Verified',
         defaultVisible: true,
+        skeleton: () => <div className="h-4 w-32 rounded bg-[#dfe8ec]" />,
         render: (item) => (
           <>
             <p className="text-[#132c39]">{formatDateTime(item.created_at)}</p>
@@ -213,6 +230,7 @@ export default function SimulatorAnalyticsContent() {
         id: 'payment_status',
         label: 'Payment Status',
         defaultVisible: true,
+        skeleton: () => <div className="h-6 w-16 rounded-full bg-[#fff4d9]" />,
         render: (item) => (
           <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-bold capitalize ${statusBadgeClass(item.payment_status)}`}>
             {item.payment_status || 'pending'}
@@ -223,6 +241,7 @@ export default function SimulatorAnalyticsContent() {
         id: 'activation_status',
         label: 'Activation',
         defaultVisible: true,
+        skeleton: () => <div className="h-6 w-18 rounded-full bg-[#fff4d9]" />,
         render: (item) => (
           <>
             <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-bold capitalize ${statusBadgeClass(item.activation_status)}`}>
@@ -238,6 +257,7 @@ export default function SimulatorAnalyticsContent() {
         id: 'subscription_status',
         label: 'Subscription',
         defaultVisible: true,
+        skeleton: () => <div className="h-6 w-14 rounded-full bg-[#eff4f6]" />,
         render: (item) =>
           item.subscription_status ? (
             <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-bold capitalize ${statusBadgeClass(item.subscription_status)}`}>
@@ -252,6 +272,7 @@ export default function SimulatorAnalyticsContent() {
         label: 'Start Date',
         defaultVisible: true,
         tdClass: 'text-[#526974]',
+        skeleton: () => <div className="h-4 w-24 rounded bg-[#eff4f6]" />,
         render: (item) => formatDate(item.starts_at),
       },
       {
@@ -259,6 +280,7 @@ export default function SimulatorAnalyticsContent() {
         label: 'End Date',
         defaultVisible: true,
         tdClass: 'text-[#526974]',
+        skeleton: () => <div className="h-4 w-24 rounded bg-[#eff4f6]" />,
         render: (item) => formatDate(item.ends_at),
       },
       {
@@ -267,6 +289,12 @@ export default function SimulatorAnalyticsContent() {
         defaultVisible: true,
         thClass: 'pr-6',
         tdClass: 'pr-6',
+        skeleton: () => (
+          <>
+            <div className="h-4 w-20 rounded bg-[#dfe8ec]" />
+            <div className="mt-1.5 h-3 w-28 rounded bg-[#eff4f6]" />
+          </>
+        ),
         render: (item) => (
           <>
             <p className="capitalize text-[#132c39]">{item.gateway || '—'}</p>
@@ -877,6 +905,15 @@ export default function SimulatorAnalyticsContent() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#d9e2e6]">
+                  {loading && !hasLoadedOnce && Array.from({ length: 6 }, (_, index) => (
+                    <tr aria-hidden="true" className="animate-pulse" key={`attempt-skeleton-${index}`}>
+                      {activeAttemptColumns.map((col) => (
+                        <td className={`px-4 py-4 ${col.tdClass || ''}`} key={col.id}>
+                          {col.skeleton ? col.skeleton() : <div className="h-4 w-20 rounded bg-[#eff4f6]" />}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
                   {filteredAttempts.map((item) => (
                     <tr className="transition hover:bg-[#f1faf8]" key={item.order_id || item.payment_id}>
                       {activeAttemptColumns.map((col) => (
@@ -898,6 +935,18 @@ export default function SimulatorAnalyticsContent() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#d9e2e6]">
+                  {loading && !hasLoadedOnce && Array.from({ length: 6 }, (_, index) => (
+                    <tr aria-hidden="true" className="animate-pulse" key={`signup-skeleton-${index}`}>
+                      <td className="px-4 py-4 pl-6">
+                        <div className="h-4 w-28 rounded bg-[#dfe8ec]" />
+                        <div className="mt-1.5 h-3 w-16 rounded bg-[#eff4f6]" />
+                      </td>
+                      <td className="px-4 py-4"><div className="h-4 w-36 rounded bg-[#dfe8ec]" /></td>
+                      <td className="px-4 py-4"><div className="h-4 w-24 rounded bg-[#eff4f6]" /></td>
+                      <td className="px-4 py-4"><div className="h-6 w-24 rounded-full bg-[#e3f6ef]" /></td>
+                      <td className="px-6 py-4"><div className="h-4 w-32 rounded bg-[#eff4f6]" /></td>
+                    </tr>
+                  ))}
                   {filteredSignups.map((item) => (
                     <tr className="transition hover:bg-[#f1faf8]" key={`${item.user_id}-${item.signup_at}`}>
                       <td className="px-4 py-4 pl-6">
