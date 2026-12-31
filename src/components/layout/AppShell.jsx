@@ -10,6 +10,7 @@ import { ANALYTICS_PAGES } from '@/config/analytics-pages';
 function SidebarNav({ pathname, onNavigate }) {
   const isDashboard = pathname === '/dashboard' || pathname.startsWith('/dashboard/');
   const isAnalytics = pathname === '/analytics' || pathname.startsWith('/analytics/');
+  const isSimulator = pathname === '/simulator-analytics' || pathname.startsWith('/simulator-analytics/');
 
   return (
     <nav aria-label="Primary navigation" className="flex flex-col gap-1 p-3">
@@ -68,6 +69,24 @@ function SidebarNav({ pathname, onNavigate }) {
           );
         })}
       </div>
+
+      <p className="px-3 pb-1.5 pt-5 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">
+        Option Simulator
+      </p>
+      <Link
+        href="/simulator-analytics"
+        onClick={onNavigate}
+        aria-current={isSimulator ? 'page' : undefined}
+        className={`flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition ${isSimulator
+            ? 'bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200/80'
+            : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+          }`}
+      >
+        <svg aria-hidden="true" className="h-[18px] w-[18px] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+          <path strokeLinecap="round" strokeLinejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5.586a1 1 0 0 1 .707.293l5.414 5.414a1 1 0 0 1 .293.707V19a2 2 0 0 1-2 2z" />
+        </svg>
+        <span>Simulator Analytics</span>
+      </Link>
     </nav>
   );
 }

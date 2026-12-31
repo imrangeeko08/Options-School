@@ -16,6 +16,8 @@ const nextConfig = {
 
     // NiftyTrader endpoints used by the Stockezee fetchData() flow.
     PARTNER_PROMO_REPORT: 'Other/partner-promo-report',
+    PARTNER_SIGNUPS_REPORT: 'partner-access/reports/signups',
+    PARTNER_PAYMENT_ATTEMPTS_REPORT: 'partner-access/reports/payment-attempts',
     OFFER_ANALYTICS_DATA: 'admin/api/niftytrader-analytics/offer-analytics',
     PARTNER_PROMO_CODE: process.env.PARTNER_PROMO_CODE || 'OPTIONSCHOOL20',
     PARTNER_PROMO_CODES: process.env.PARTNER_PROMO_CODES || 'OPTIONSCHOOL20,OPTIONSCHOOL25',

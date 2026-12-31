@@ -88,6 +88,14 @@ export function getPartnerPromoReport(options = {}) {
   return fetchData('GET', process.env.PARTNER_PROMO_REPORT, params, { includeRaw: true });
 }
 
+export function getPartnerSignupsReport(params = {}) {
+  return fetchData('GET', process.env.PARTNER_SIGNUPS_REPORT, params, { includeRaw: true });
+}
+
+export function getPartnerPaymentAttemptsReport(params = {}) {
+  return fetchData('GET', process.env.PARTNER_PAYMENT_ATTEMPTS_REPORT, params, { includeRaw: true });
+}
+
 export function getOfferAnalyticsData(params = {}) {
   return fetcherNodePortalStock('GET', process.env.OFFER_ANALYTICS_DATA, params, { includeRaw: true });
 }
