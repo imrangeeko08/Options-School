@@ -21,8 +21,8 @@ const PLAN_ID = 7;
 const DATE_PRESETS = [
   { id: 'today', label: 'Today' },
   { id: '7d', label: '7D' },
-  { id: 'month', label: 'This Month' },
   { id: '30d', label: '30D' },
+  { id: '90d', label: '90D' },
 ];
 
 function toYmd(date) {
@@ -41,11 +41,11 @@ function getPresetRange(presetId) {
     start.setDate(start.getDate() - 6);
     return { start_date: toYmd(start), end_date };
   }
-  if (presetId === '30d') {
-    start.setDate(start.getDate() - 29);
+  if (presetId === '90d') {
+    start.setDate(start.getDate() - 89);
     return { start_date: toYmd(start), end_date };
   }
-  start.setDate(1);
+  start.setDate(start.getDate() - 29);
   return { start_date: toYmd(start), end_date };
 }
 
@@ -134,10 +134,10 @@ function MetricCardSkeleton() {
 }
 
 export default function SimulatorAnalyticsContent() {
-  const [preset, setPreset] = useState('month');
-  const [range, setRange] = useState(() => getPresetRange('month'));
-  const [customStart, setCustomStart] = useState(() => getPresetRange('month').start_date);
-  const [customEnd, setCustomEnd] = useState(() => getPresetRange('month').end_date);
+  const [preset, setPreset] = useState('30d');
+  const [range, setRange] = useState(() => getPresetRange('30d'));
+  const [customStart, setCustomStart] = useState(() => getPresetRange('30d').start_date);
+  const [customEnd, setCustomEnd] = useState(() => getPresetRange('30d').end_date);
   const [showCustomModal, setShowCustomModal] = useState(false);
 
   const [activeSection, setActiveSection] = useState('attempts');
