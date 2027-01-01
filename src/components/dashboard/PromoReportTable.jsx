@@ -18,8 +18,12 @@ function formatDate(value) {
 
 function formatDateTime(value) {
   if (!value) return '—';
-  const date = new Date(value);
-  if (Number.isNaN(date.valueOf())) return String(value).replace('T', ' ');
+  const str = String(value).trim();
+  if (!/[T ]\d{2}:\d{2}/.test(str)) {
+    return formatDate(str);
+  }
+  const date = new Date(str);
+  if (Number.isNaN(date.valueOf())) return str.replace('T', ' ');
   return new Intl.DateTimeFormat('en-IN', {
     day: '2-digit',
     month: 'short',

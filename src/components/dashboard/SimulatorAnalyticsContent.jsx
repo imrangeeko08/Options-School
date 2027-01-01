@@ -77,8 +77,12 @@ function formatShortDate(dateStr) {
 
 function formatDateTime(value) {
   if (!value) return '—';
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return String(value).replace('T', ' ');
+  const str = String(value).trim();
+  if (!/[T ]\d{2}:\d{2}/.test(str)) {
+    return formatDate(str);
+  }
+  const d = new Date(str);
+  if (Number.isNaN(d.getTime())) return str.replace('T', ' ');
   return new Intl.DateTimeFormat('en-IN', {
     day: '2-digit',
     month: 'short',
